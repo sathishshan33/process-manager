@@ -246,7 +246,8 @@ export class DeploymentManager {
     const env = safeChildEnv({
       ...environment,
       PROCESS_MANAGER_PROJECT_ID: project.id,
-      NODE_ENV: environment.NODE_ENV ?? 'production',
+      // Do not force NODE_ENV here: npm treats NODE_ENV=production as
+      // --omit=dev, which would hide build tools such as tsc/vite.
     });
     try {
       await runProcess(parsed.file, parsed.args, {
