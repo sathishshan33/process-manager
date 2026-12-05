@@ -89,7 +89,7 @@ export function ProjectMonitoringTab({ project }: { project: ProjectDto }) {
             current={formatCpu(project.runtime.cpuPercent)}
             data={points}
             dataKey="cpu"
-            color="#d3f56a"
+            color="#ff5c8a"
             unit="%"
             formatValue={(value) => formatCpu(value)}
           />
@@ -98,7 +98,7 @@ export function ProjectMonitoringTab({ project }: { project: ProjectDto }) {
             current={formatBytes(project.runtime.memoryBytes)}
             data={points}
             dataKey="memory"
-            color="#7dd3fc"
+            color="#5eead4"
             formatValue={(value) => formatBytes(value)}
           />
         </div>

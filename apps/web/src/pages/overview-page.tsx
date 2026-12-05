@@ -82,13 +82,15 @@ export function OverviewPage() {
       hint: 'registered',
       icon: Layers,
       accent: false,
+      success: false,
     },
     {
       label: 'Running',
       value: stats.runningProjects,
       hint: 'managed processes',
       icon: Activity,
-      accent: true,
+      success: true,
+      accent: false,
     },
     {
       label: 'Stopped',
@@ -96,6 +98,7 @@ export function OverviewPage() {
       hint: 'idle projects',
       icon: Boxes,
       accent: false,
+      success: false,
     },
     {
       label: 'Errors',
@@ -103,6 +106,7 @@ export function OverviewPage() {
       hint: 'need attention',
       icon: TriangleAlert,
       accent: stats.crashedProjects > 0,
+      success: false,
       danger: stats.crashedProjects > 0,
     },
     {
@@ -111,6 +115,7 @@ export function OverviewPage() {
       hint: `apps ${formatCpu(stats.totalCpuPercent)}`,
       icon: Cpu,
       accent: false,
+      success: false,
     },
     {
       label: 'Memory',
@@ -118,6 +123,7 @@ export function OverviewPage() {
       hint: `${system.memoryPercent.toFixed(0)}% of ${formatBytes(system.memoryTotalBytes)}`,
       icon: MemoryStick,
       accent: false,
+      success: false,
     },
     {
       label: 'System uptime',
@@ -125,13 +131,15 @@ export function OverviewPage() {
       hint: `${system.cpuCores} CPU cores`,
       icon: Clock3,
       accent: false,
+      success: false,
     },
     {
       label: 'Daemon',
       value: 'Online',
       hint: `PID ${daemon.pid} · ${formatUptime(stats.daemonUptimeSeconds)}`,
       icon: Radio,
-      accent: true,
+      success: true,
+      accent: false,
     },
   ];
 
@@ -182,9 +190,11 @@ export function OverviewPage() {
                   'h-3.5 w-3.5',
                   card.danger
                     ? 'text-danger/70'
-                    : card.accent
-                      ? 'text-accent/70'
-                      : 'text-subtle/60',
+                    : card.success
+                      ? 'text-success/70'
+                      : card.accent
+                        ? 'text-accent/70'
+                        : 'text-subtle/60',
                 )}
                 strokeWidth={1.7}
               />
@@ -192,7 +202,13 @@ export function OverviewPage() {
             <div
               className={cn(
                 'stat-value mt-2.5 truncate text-[22px] font-semibold leading-none',
-                card.danger ? 'text-danger' : card.accent ? 'text-accent' : 'text-ink',
+                card.danger
+                  ? 'text-danger'
+                  : card.success
+                    ? 'text-success'
+                    : card.accent
+                      ? 'text-accent'
+                      : 'text-ink',
               )}
             >
               {card.value}
@@ -302,7 +318,7 @@ export function OverviewPage() {
               <div className="rounded-md border border-line/70 bg-[#0a0c0f] px-3 py-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_7px_rgba(74,222,128,0.5)]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_7px_rgba(94,234,212,0.5)]" />
                     <span className="text-[10.5px] font-medium text-muted">app-manager daemon</span>
                   </div>
                   <span className="font-mono text-[9px] text-subtle">pid {daemon.pid}</span>

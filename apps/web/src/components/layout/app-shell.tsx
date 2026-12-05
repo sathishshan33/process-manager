@@ -134,7 +134,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.05]">
             <div
-              className="h-full rounded-full bg-accent/80 transition-all duration-500"
+              className="h-full rounded-full bg-success/80 transition-all duration-500"
               style={{ width: total > 0 ? `${(running / total) * 100}%` : '0%' }}
             />
           </div>

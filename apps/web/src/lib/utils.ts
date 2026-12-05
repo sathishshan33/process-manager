@@ -63,7 +63,7 @@ export const STATUS_META: Record<
 > = {
   running: {
     label: 'Running',
-    dot: 'bg-success shadow-[0_0_8px_rgba(74,222,128,0.55)]',
+    dot: 'bg-success shadow-[0_0_8px_rgba(94,234,212,0.55)]',
     text: 'text-success',
     bg: 'bg-success/10',
     border: 'border-success/25',
@@ -99,9 +99,9 @@ export const STATUS_META: Record<
 };
 
 export const RUNTIME_META: Record<RuntimeType, { label: string; className: string }> = {
-  node: { label: 'Node.js', className: 'text-emerald-300/90 bg-emerald-400/8 border-emerald-400/15' },
+  node: { label: 'Node.js', className: 'text-teal-200/90 bg-teal-400/8 border-teal-400/15' },
   python: { label: 'Python', className: 'text-sky-300/90 bg-sky-400/8 border-sky-400/15' },
-  bun: { label: 'Bun', className: 'text-amber-200/90 bg-amber-400/8 border-amber-400/15' },
+  bun: { label: 'Bun', className: 'text-pink-300/90 bg-pink-400/8 border-pink-400/15' },
   other: { label: 'Custom', className: 'text-zinc-300 bg-white/[0.04] border-line-strong' },
 };
 
