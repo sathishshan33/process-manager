@@ -22,7 +22,7 @@ export function formatCpu(value: number): string {
 }
 
 export function formatUptime(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '—';
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '-';
   if (seconds < 60) return `${Math.max(0, Math.floor(seconds))}s`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
   if (seconds < 86_400) {
@@ -32,20 +32,20 @@ export function formatUptime(seconds: number | null | undefined): string {
 }
 
 export function relativeTime(value: string | Date | null | undefined): string {
-  if (!value) return '—';
+  if (!value) return '-';
   const date = typeof value === 'string' ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return '-';
   return `${formatDistanceToNowStrict(date, { addSuffix: true })}`;
 }
 
 export function absoluteTime(value: string | Date | null | undefined): string {
-  if (!value) return '—';
+  if (!value) return '-';
   const date = typeof value === 'string' ? new Date(value) : value;
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString();
 }
 
 export function compactHash(hash: string | null | undefined): string {
-  return hash ? hash.slice(0, 8) : '—';
+  return hash ? hash.slice(0, 8) : '-';
 }
 
 export function repositoryLabel(url: string): string {

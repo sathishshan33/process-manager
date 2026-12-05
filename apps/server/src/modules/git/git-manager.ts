@@ -378,7 +378,7 @@ export class GitManager {
     }
 
     const commit = await this.currentCommit(input.directory);
-    input.log?.('system', `At commit ${commit.hash.slice(0, 8)} — ${commit.message}`);
+    input.log?.('system', `At commit ${commit.hash.slice(0, 8)}: ${commit.message}`);
     return { hash: commit.hash, message: commit.message };
   }
 

@@ -119,7 +119,7 @@ export function ProjectDetailPage() {
               {data.runtime.startedAt ? (
                 <>
                   <span className="text-subtle/40">·</span>
-                  <span>PID {data.runtime.pid ?? '—'}</span>
+                  <span>PID {data.runtime.pid ?? '-'}</span>
                 </>
               ) : null}
             </div>

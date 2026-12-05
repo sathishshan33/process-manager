@@ -106,7 +106,7 @@ export function ProjectsPage() {
               {label}
               <span
                 className={cn(
-                  'rounded-full px-1.5 py-px font-mono text-[9px]',
+                  'rounded-[3px] px-1.5 py-px font-mono text-[9px]',
                   filter === value ? 'bg-white/[0.07] text-muted' : 'text-subtle/70',
                 )}
               >
@@ -205,7 +205,7 @@ function ProjectCard({
             <div className="truncate text-[13px] font-medium text-ink">{project.name}</div>
             <div className="mt-0.5 flex items-center gap-1.5">
               <RuntimeBadge runtime={project.runtimeType} />
-              <span className="font-mono text-[9px] text-subtle">:{project.port ?? '—'}</span>
+              <span className="font-mono text-[9px] text-subtle">:{project.port ?? '-'}</span>
             </div>
           </div>
         </div>
@@ -251,7 +251,7 @@ function ProjectCard({
         <div className="px-2.5 py-2">
           <div className="text-[8.5px] uppercase tracking-[0.05em] text-subtle">PID</div>
           <div className="mt-1 font-mono text-[10.5px] text-muted">
-            {project.runtime.pid ?? '—'}
+            {project.runtime.pid ?? '-'}
           </div>
         </div>
       </div>

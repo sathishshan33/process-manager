@@ -427,7 +427,7 @@ function ProjectRow({
         <StatusBadge status={project.runtime.status} />
       </td>
       <td className="px-3 py-2.5 font-mono text-[10px] text-subtle">
-        {project.runtime.pid ?? '—'}
+        {project.runtime.pid ?? '-'}
       </td>
       <td className="px-3 py-2.5 font-mono text-[10px] text-muted">
         {formatCpu(project.runtime.cpuPercent)}
@@ -483,7 +483,7 @@ function ProjectMobileRow({
       </div>
       <div className="mt-3 flex items-center justify-between">
         <div className="flex gap-3 font-mono text-[9.5px] text-subtle">
-          <span>PID {project.runtime.pid ?? '—'}</span>
+          <span>PID {project.runtime.pid ?? '-'}</span>
           <span>CPU {formatCpu(project.runtime.cpuPercent)}</span>
           <span>{formatBytes(project.runtime.memoryBytes)}</span>
         </div>

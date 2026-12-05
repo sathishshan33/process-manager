@@ -233,7 +233,7 @@ export function LogViewer({
           </span>
           <span
             className={cn(
-              'flex items-center gap-1 rounded-full border px-1.5 py-[1px] font-mono text-[8.5px] uppercase tracking-[0.06em]',
+              'flex items-center gap-1 rounded-[4px] border px-1.5 py-[1px] font-mono text-[8.5px] uppercase tracking-[0.06em]',
               connectionState === 'online'
                 ? 'border-success/20 bg-success/[0.06] text-success/90'
                 : 'border-warning/20 bg-warning/[0.06] text-warning/90',
@@ -365,7 +365,7 @@ export function LogViewer({
           <button
             type="button"
             onClick={jumpToLive}
-            className="inline-flex items-center gap-1.5 rounded-full border border-accent/20 bg-accent/[0.08] px-2 py-0.5 text-[9px] text-accent"
+            className="inline-flex items-center gap-1.5 rounded-[4px] border border-accent/20 bg-accent/[0.08] px-2 py-0.5 text-[9px] text-accent"
           >
             <span className="h-1 w-1 rounded-full bg-accent" />
             {newLines > 0 ? `${newLines} new · ` : ''}jump to live

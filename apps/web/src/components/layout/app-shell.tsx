@@ -229,7 +229,7 @@ export function AppShell() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-1.5 rounded-full border border-line bg-white/[0.02] px-2.5 py-1 sm:flex">
+            <div className="hidden items-center gap-1.5 rounded-[4px] border border-line bg-white/[0.02] px-2.5 py-1 sm:flex">
               <span
                 className={cn(
                   'h-1.5 w-1.5 rounded-full',

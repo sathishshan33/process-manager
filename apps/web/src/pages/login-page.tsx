@@ -54,7 +54,7 @@ export function LoginPage() {
           <Brand />
 
           <div className="max-w-lg py-14 lg:py-0">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-white/[0.02] px-3 py-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-subtle">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-[5px] border border-line bg-white/[0.02] px-3 py-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-subtle">
               <span className="h-1 w-1 rounded-full bg-success" />
               Single daemon · zero Docker
             </div>

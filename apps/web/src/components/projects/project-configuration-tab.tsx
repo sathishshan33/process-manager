@@ -88,7 +88,7 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
               <GitCell
                 icon={GitCommitHorizontal}
                 label="Commit"
-                value={status?.commitHash ? compactHash(status.commitHash) : project.lastCommitHash ? compactHash(project.lastCommitHash) : '—'}
+                value={status?.commitHash ? compactHash(status.commitHash) : project.lastCommitHash ? compactHash(project.lastCommitHash) : '-'}
                 mono
               />
               <GitCell
@@ -103,7 +103,7 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
                 }
                 danger={Boolean(status?.dirty)}
               />
-              <GitCell label="Ahead / behind" value={status ? `↑${status.ahead} ↓${status.behind}` : '—'} mono />
+              <GitCell label="Ahead / behind" value={status ? `↑${status.ahead} ↓${status.behind}` : '-'} mono />
             </div>
             {status?.dirty ? (
               <div className="rounded-md border border-warning/20 bg-warning/[0.04] px-3 py-2.5">

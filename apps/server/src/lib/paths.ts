@@ -78,7 +78,7 @@ export async function validateProjectDirectory(input: string): Promise<string> {
 
 /**
  * Local projects point at an existing folder anywhere on the host. Corral never
- * clones, fetches, or checks out in this mode — it only runs the configured
+ * clones, fetches, or checks out in this mode: it only runs the configured
  * install/build/start commands in that directory.
  */
 export async function validateLocalProjectDirectory(input: string): Promise<string> {

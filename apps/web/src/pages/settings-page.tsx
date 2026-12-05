@@ -220,7 +220,7 @@ export function SettingsPage() {
               <SecurityRow
                 icon={LockKeyhole}
                 title="Localhost binding"
-                value={daemon ? `${daemon.host}:${daemon.port}` : '—'}
+                value={daemon ? `${daemon.host}:${daemon.port}` : '-'}
                 ok={daemon?.host === '127.0.0.1' || daemon?.host === 'localhost'}
                 note={
                   daemon?.host === '127.0.0.1' || daemon?.host === 'localhost'
@@ -264,17 +264,17 @@ export function SettingsPage() {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              <SettingRow icon={ServerCog} label="Version" value={daemon?.version ?? '—'} />
-              <SettingRow icon={Cpu} label="PID" value={daemon ? String(daemon.pid) : '—'} />
+              <SettingRow icon={ServerCog} label="Version" value={daemon?.version ?? '-'} />
+              <SettingRow icon={Cpu} label="PID" value={daemon ? String(daemon.pid) : '-'} />
               <SettingRow
                 icon={Timer}
                 label="Uptime"
-                value={daemon ? formatUptime(daemon.uptimeSeconds) : '—'}
+                value={daemon ? formatUptime(daemon.uptimeSeconds) : '-'}
               />
               <SettingRow
                 icon={RotateCcw}
                 label="Shutdown mode"
-                value={daemon?.shutdownMode ?? '—'}
+                value={daemon?.shutdownMode ?? '-'}
               />
               <SettingRow
                 icon={Database}
@@ -289,22 +289,22 @@ export function SettingsPage() {
               <CardTitle>Host</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              <SettingRow icon={ServerCog} label="Platform" value={system?.platform ?? '—'} />
-              <SettingRow icon={Cpu} label="Architecture" value={system?.arch ?? '—'} />
-              <SettingRow icon={Cpu} label="CPU cores" value={system ? String(system.cpuCores) : '—'} />
+              <SettingRow icon={ServerCog} label="Platform" value={system?.platform ?? '-'} />
+              <SettingRow icon={Cpu} label="Architecture" value={system?.arch ?? '-'} />
+              <SettingRow icon={Cpu} label="CPU cores" value={system ? String(system.cpuCores) : '-'} />
               <SettingRow
                 icon={MemoryStick}
                 label="Memory"
                 value={
                   system
                     ? `${formatBytes(system.memoryUsedBytes)} / ${formatBytes(system.memoryTotalBytes)}`
-                    : '—'
+                    : '-'
                 }
               />
               <SettingRow
                 icon={HardDrive}
                 label="Node runtime"
-                value={system?.nodeVersion ?? '—'}
+                value={system?.nodeVersion ?? '-'}
               />
             </CardContent>
           </Card>

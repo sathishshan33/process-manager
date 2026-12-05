@@ -105,7 +105,7 @@ export function ProjectDeploymentsTab({ project }: { project: ProjectDto }) {
                     <td className="px-3 py-3 font-mono text-[9.5px] text-subtle">
                       {deployment.durationMs !== null
                         ? `${(deployment.durationMs / 1000).toFixed(1)}s`
-                        : '—'}
+                        : '-'}
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex items-center justify-end gap-1">

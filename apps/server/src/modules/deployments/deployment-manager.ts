@@ -106,12 +106,12 @@ export class DeploymentManager {
               'Local projects do not support deploying a Git commit. Update the folder contents directly.',
             );
           }
-          await append('system', 'Step 1/8 — local project source selected…');
-          await append('system', `Step 2/8 — validating local directory: ${directory}`);
+          await append('system', 'Step 1/8: local project source selected…');
+          await append('system', `Step 2/8: validating local directory: ${directory}`);
           await validateLocalProjectDirectory(directory);
           await append(
             'system',
-            'Step 3/8 — local folder: clone, fetch, and checkout are skipped.',
+            'Step 3/8: local folder: clone, fetch, and checkout are skipped.',
           );
           commit = { hash: null, message: null };
           if (await this.git.isRepository(directory)) {
@@ -120,12 +120,12 @@ export class DeploymentManager {
               commit = { hash: localGit.hash, message: localGit.message };
               await append(
                 'system',
-                `Local Git checkout detected at ${localGit.hash.slice(0, 8)} — ${localGit.message} (read-only metadata; not pulled).`,
+                `Local Git checkout detected at ${localGit.hash.slice(0, 8)}: ${localGit.message} (read-only metadata; not pulled).`,
               );
             }
           }
         } else {
-          await append('system', 'Step 1/8 — checking repository…');
+          await append('system', 'Step 1/8: checking repository…');
           await this.git.clone({
             repositoryUrl: project.repositoryUrl,
             branch: project.branch,
@@ -135,8 +135,8 @@ export class DeploymentManager {
             },
           });
 
-          await append('system', 'Step 2/8 — fetching latest Git changes…');
-          await append('system', 'Step 3/8 — checking out selected revision…');
+          await append('system', 'Step 2/8: fetching latest Git changes…');
+          await append('system', 'Step 3/8: checking out selected revision…');
           commit = await this.git.deployCheckout({
             directory,
             branch: project.branch,
@@ -150,32 +150,32 @@ export class DeploymentManager {
 
         const installDependencies = request.installDependencies ?? project.installOnDeploy;
         if (project.installCommand && installDependencies) {
-          await append('system', `Step 4/8 — installing dependencies: ${project.installCommand}`);
+          await append('system', `Step 4/8: installing dependencies: ${project.installCommand}`);
           await this.runProjectCommand(project, project.installCommand, environment, logStreamer);
         } else {
           await append(
             'system',
             installDependencies
-              ? 'Step 4/8 — no install command configured; skipped.'
-              : 'Step 4/8 — dependency installation disabled for this deployment; skipped.',
+              ? 'Step 4/8: no install command configured; skipped.'
+              : 'Step 4/8: dependency installation disabled for this deployment; skipped.',
           );
         }
 
         if (project.buildCommand) {
-          await append('system', `Step 5/8 — building: ${project.buildCommand}`);
+          await append('system', `Step 5/8: building: ${project.buildCommand}`);
           await this.runProjectCommand(project, project.buildCommand, environment, logStreamer);
         } else {
-          await append('system', 'Step 5/8 — no build command configured; skipped.');
+          await append('system', 'Step 5/8: no build command configured; skipped.');
         }
 
-        await append('system', 'Step 6/8 — stopping the current process if necessary…');
+        await append('system', 'Step 6/8: stopping the current process if necessary…');
         await this.processes.stopForDeploy(project, 'Stopping current process for deployment…');
 
-        await append('system', 'Step 7/8 — starting the new process…');
+        await append('system', 'Step 7/8: starting the new process…');
         await setDesiredState(project.id, 'running');
         await this.processes.start(project.id);
 
-        await append('system', 'Step 8/8 — saving deployment metadata…');
+        await append('system', 'Step 8/8: saving deployment metadata…');
         const completed = new Date();
         await append(
           'system',

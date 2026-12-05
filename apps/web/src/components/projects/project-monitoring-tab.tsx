@@ -145,10 +145,10 @@ export function ProjectMonitoringTab({ project }: { project: ProjectDto }) {
                       {relativeTime(session.startedAt)}
                     </td>
                     <td className="px-3 py-2.5 text-[10px] text-subtle">
-                      {session.stoppedAt ? relativeTime(session.stoppedAt) : '—'}
+                      {session.stoppedAt ? relativeTime(session.stoppedAt) : '-'}
                     </td>
                     <td className="px-3 py-2.5 font-mono text-[10px] text-subtle">
-                      {session.exitSignal ?? session.exitCode ?? '—'}
+                      {session.exitSignal ?? session.exitCode ?? '-'}
                     </td>
                     <td className="px-4 py-2.5 font-mono text-[9px] text-subtle">
                       {session.sessionUuid.slice(0, 8)}
@@ -300,7 +300,7 @@ function SessionStatus({ status }: { status: ProcessSessionDto['status'] }) {
     lost: 'border-danger/25 bg-danger/[0.07] text-danger',
   };
   return (
-    <span className={cn('rounded-full border px-1.5 py-0.5 text-[9px] capitalize', map[status])}>
+    <span className={cn('rounded-[4px] border px-1.5 py-0.5 text-[9px] capitalize', map[status])}>
       {status}
     </span>
   );

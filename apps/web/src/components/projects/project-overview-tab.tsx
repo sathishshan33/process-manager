@@ -42,7 +42,7 @@ export function ProjectOverviewTab({
       icon: Activity,
       sub: runtime.autoRestartScheduled ? 'restart scheduled' : runtime.lastExitSignal ?? 'process state',
     },
-    { label: 'PID', value: runtime.pid ?? '—', icon: ServerCog, sub: runtime.sessionId ? 'managed child' : 'no process' },
+    { label: 'PID', value: runtime.pid ?? '-', icon: ServerCog, sub: runtime.sessionId ? 'managed child' : 'no process' },
     { label: 'CPU', value: formatCpu(runtime.cpuPercent), icon: Cpu, sub: `${runtime.processCount} processes` },
     { label: 'Memory', value: formatBytes(runtime.memoryBytes), icon: MemoryStick, sub: 'resident set size' },
     { label: 'Uptime', value: formatUptime(runtime.uptimeSeconds), icon: Clock3, sub: `${runtime.restartCount} restarts` },
@@ -101,12 +101,12 @@ export function ProjectOverviewTab({
               <CardTitle>Process supervision</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 p-4 sm:grid-cols-2">
-              <InfoPair label="Started" value={runtime.startedAt ? new Date(runtime.startedAt).toLocaleString() : '—'} />
-              <InfoPair label="Session" value={runtime.sessionId ? runtime.sessionId.slice(0, 8) : '—'} mono />
+              <InfoPair label="Started" value={runtime.startedAt ? new Date(runtime.startedAt).toLocaleString() : '-'} />
+              <InfoPair label="Session" value={runtime.sessionId ? runtime.sessionId.slice(0, 8) : '-'} mono />
               <InfoPair label="Restart policy" value={project.restartPolicy.replace('-', ' ')} />
               <InfoPair label="Restart limit" value={String(project.maxRestarts)} />
-              <InfoPair label="Last exit code" value={runtime.lastExitCode === null ? '—' : String(runtime.lastExitCode)} mono />
-              <InfoPair label="Last signal" value={runtime.lastExitSignal ?? '—'} mono />
+              <InfoPair label="Last exit code" value={runtime.lastExitCode === null ? '-' : String(runtime.lastExitCode)} mono />
+              <InfoPair label="Last signal" value={runtime.lastExitSignal ?? '-'} mono />
               <div className="sm:col-span-2">
                 <div className="mb-1.5 text-[9px] uppercase tracking-[0.07em] text-subtle">Start command</div>
                 <code className="block overflow-x-auto rounded border border-line bg-[#080a0c] px-2.5 py-2 font-mono text-[10.5px] text-muted">
