@@ -151,14 +151,14 @@ EXIT;
 git clone <your-process-manager-repository> ~/process-manager
 cd ~/process-manager
 npm ci
-cp .env.example .env
 npm run hash-password
 openssl rand -base64 48   # PROCESS_MANAGER_SESSION_SECRET
 openssl rand -hex 32      # PROCESS_MANAGER_ENCRYPTION_KEY
+touch .env
 ${EDITOR:-nano} .env
 ```
 
-Fill in at minimum:
+Create `.env` with the following values. The file is gitignored and must stay on the server only:
 
 ```dotenv
 NODE_ENV=production
