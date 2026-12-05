@@ -61,11 +61,13 @@ deployment pipeline.
 
 ### Projects
 
-- Register any Git repository with a branch, installation directory, runtime type, install, build,
+- Register a **Git repository** or an **existing local folder** with a runtime type, install, build,
   and start commands, environment variables, port, and restart policy.
+- Git projects clone and pull into `PROCESS_MANAGER_PROJECTS_ROOT`. Local projects use any existing
+  absolute directory on the server; deployments run install/build/start there without cloning,
+  fetching, or pulling.
 - Node.js, Python, Bun, and arbitrary custom runtimes via user-defined commands.
-- Clones only inside `PROCESS_MANAGER_PROJECTS_ROOT`; refuses non-empty non-Git directories and origin
-  mismatches.
+- Git projects refuse non-empty non-Git directories and origin mismatches.
 - Commands are executed with `spawn()` argument arrays, never through a shell. Shell metacharacters
   are rejected.
 
@@ -232,17 +234,30 @@ multi-user RBAC system.
 ### Register a project
 
 1. Click **New project**.
-2. Enter the Git URL, branch, and a directory inside `PROCESS_MANAGER_PROJECTS_ROOT`.
+2. Choose **Git repository** or **Local folder**.
+   - Git: enter the repository URL, branch, and a directory inside
+     `PROCESS_MANAGER_PROJECTS_ROOT`.
+   - Local: enter the absolute path of an existing folder on the server.
 3. Choose a runtime; commands are prefilled for Node/Python/Bun and can be overridden.
 4. Add environment variables if needed.
 5. Save, then click **Deploy**.
 
-The first deploy clones the repository, runs the install command if enabled, runs the build command
-if configured, stops any old process, starts the new one, and records the deployment.
+The source type is fixed after registration. A local project can point to any existing folder readable
+by the daemon user, including an existing Git checkout. In local mode, Corral records Git metadata when
+present but uses your external workflow for updates.
+
+For **Git** projects, the first deploy clones the repository, pulls the configured branch, runs the
+install command if enabled, runs the build command if configured, stops any old process, starts the
+new one, and records the deployment.
+
+For **Local folder** projects, Corral validates the existing directory and runs install/build before
+restarting. It never fetches, pulls, checks out, or overwrites Git changes; update the folder through
+your own workflow first.
 
 ### Deploy vs. restart
 
-- **Deploy** pulls a new revision and runs install/build before restarting.
+- **Deploy** pulls a new revision for Git projects, or validates the folder for local projects, then
+  runs install/build before restarting.
 - **Restart** restarts the current process without touching Git or dependencies.
 - **Stop** sends SIGTERM, waits, escalates to SIGKILL, and persists `desired_state = stopped`.
 - **Delete process** only stops the process; configuration, repository, logs, and deployments remain.
@@ -297,7 +312,7 @@ on boot.
 | `PROCESS_MANAGER_ADMIN_PASSWORD_HASH` | **yes** | — | bcrypt hash from `npm run hash-password`. |
 | `PROCESS_MANAGER_SESSION_SECRET` | **yes** | — | ≥32 chars; signs session cookies. |
 | `PROCESS_MANAGER_ENCRYPTION_KEY` | **yes** | — | 64 hex chars / 32-byte base64; encrypts env vars. |
-| `PROCESS_MANAGER_PROJECTS_ROOT` | no | `$HOME/Server` | Only directory Process-manager may clone or delete within. |
+| `PROCESS_MANAGER_PROJECTS_ROOT` | no | `$HOME/Server` | Git projects clone here. Local projects may use any existing absolute directory. |
 | `PROCESS_MANAGER_DATA_DIR` | no | `$HOME/.local/share/process-manager` | Logs, temp files, runtime data. |
 | `PROCESS_MANAGER_SESSION_TTL_HOURS` | no | `168` | Login session lifetime. |
 | `PROCESS_MANAGER_COOKIE_SECURE` | no | `false` | Set true when served over HTTPS. |

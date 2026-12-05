@@ -131,6 +131,7 @@ Returns an array of `Project` objects.
   "id": "uuid",
   "name": "My API",
   "slug": "my-api",
+  "sourceType": "git",
   "repositoryUrl": "https://github.com/user/my-api.git",
   "branch": "main",
   "installDirectory": "/home/user/Server/my-api",
@@ -176,6 +177,7 @@ stored value.
 ```json
 {
   "name": "My API",
+  "sourceType": "git",
   "repositoryUrl": "https://github.com/user/my-api.git",
   "branch": "main",
   "installDirectory": "$HOME/Server/my-api",
@@ -193,8 +195,10 @@ stored value.
 }
 ```
 
-`runtimeType` is one of `node | python | bun | other`. The install directory must be inside
-`PROCESS_MANAGER_PROJECTS_ROOT`. Returns `201` with the project.
+`sourceType` is `git` (default) or `local`. For `git`, `repositoryUrl` and `branch` are required and
+the install directory must be inside `PROCESS_MANAGER_PROJECTS_ROOT`. For `local`, point
+`installDirectory` at an existing absolute directory anywhere on the host; Git fields are ignored.
+`runtimeType` is one of `node | python | bun | other`. Returns `201` with the project.
 
 ### `GET /api/projects/:id`
 
@@ -202,8 +206,9 @@ Returns one project. `404` if missing.
 
 ### `PATCH /api/projects/:id`
 
-Any subset of the create fields. Environment values are merged with the existing encrypted secret
-map. Changing `installDirectory` while the app is running is rejected. Returns the project.
+Any subset of the create fields except `sourceType`, which is fixed at creation. Environment values
+are merged with the existing encrypted secret map. Changing `installDirectory` while the app is
+running is rejected. Returns the project.
 
 ### `DELETE /api/projects/:id`
 
@@ -252,6 +257,11 @@ All fields optional. The request is synchronous and returns the final `Deploymen
 streamed over WebSocket as the deployment runs. If the working tree is dirty and `force` is false,
 the endpoint returns `409 git_dirty_worktree`. Setting `commitHash` checks out that commit in
 detached HEAD mode for a rollback deploy.
+
+For `sourceType: "local"`, Corral validates the existing directory and runs install/build/start.
+It skips clone, fetch, checkout, and pull entirely. `commitHash` is rejected for local projects and
+`force` is ignored. If the local folder is a Git checkout, its current commit is recorded as
+read-only metadata.
 
 ### `GET /api/projects/:id/deployments`
 

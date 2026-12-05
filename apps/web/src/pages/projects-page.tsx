@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Boxes,
   Cpu,
+  FolderOpen,
   GitBranch,
   MemoryStick,
   Plus,
@@ -57,6 +58,7 @@ export function ProjectsPage() {
     return (
       project.name.toLowerCase().includes(needle) ||
       project.repositoryUrl.toLowerCase().includes(needle) ||
+      project.installDirectory.toLowerCase().includes(needle) ||
       project.branch.toLowerCase().includes(needle)
     );
   });
@@ -211,10 +213,22 @@ function ProjectCard({
       </div>
 
       <div className="mt-3 flex items-center gap-1.5 text-[10px] text-subtle">
-        <GitBranch className="h-3 w-3 shrink-0" />
-        <span className="truncate">{repositoryLabel(project.repositoryUrl)}</span>
-        <span className="text-subtle/40">·</span>
-        <span className="shrink-0 font-mono">{project.branch}</span>
+        {project.sourceType === 'local' ? (
+          <>
+            <FolderOpen className="h-3 w-3 shrink-0" />
+            <span className="truncate">{project.installDirectory}</span>
+            <span className="shrink-0 rounded border border-line px-1 font-mono text-[8px] uppercase">
+              local
+            </span>
+          </>
+        ) : (
+          <>
+            <GitBranch className="h-3 w-3 shrink-0" />
+            <span className="truncate">{repositoryLabel(project.repositoryUrl)}</span>
+            <span className="text-subtle/40">·</span>
+            <span className="shrink-0 font-mono">{project.branch}</span>
+          </>
+        )}
       </div>
 
       <div className="mt-3 grid grid-cols-3 divide-x divide-line/60 rounded-md border border-line/70 bg-[#0a0c0f]/60">

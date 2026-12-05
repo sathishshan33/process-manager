@@ -104,7 +104,21 @@ seconds. If an adopted process exits, the session is marked lost and the auto-re
 The systemd unit intentionally does not use `KillMode=control-group`, which would kill all detached
 children as part of a service restart.
 
+## Project sources
+
+A project has a source type:
+
+- **git** — Corral owns the checkout. The installation directory must be inside
+  `PROCESS_MANAGER_PROJECTS_ROOT`; deploy verifies the origin, fetches, checks out a branch or
+  historical commit, and fast-forwards.
+- **local** — Corral points at an existing absolute directory anywhere on the host. It validates the
+  folder, runs install/build commands in place, then restarts the process. It never clones, fetches,
+  pulls, checks out, or overwrites files. If the folder is itself a Git repository, the current
+  commit is recorded as read-only metadata.
+
 ## Deployment pipeline
+
+Git projects:
 
 ```text
 validate project and decrypt env
@@ -119,6 +133,20 @@ validate project and decrypt env
   → stop current process
   → set desired running and start new process
   → persist commit hash/message/time and deployment logs
+```
+
+Local projects:
+
+```text
+validate project, source directory, and decrypt env
+  → create deployment record
+  → validate existing local folder
+  → (optional) read current Git commit as metadata only
+  → install dependencies (optional per deploy)
+  → build
+  → stop current process
+  → set desired running and start new process
+  → persist deployment time and logs
 ```
 
 Any failure updates the deployment to `failed` and stores sanitized logs. If failure happens before

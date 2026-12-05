@@ -23,6 +23,7 @@ export const projects = mysqlTable(
     repositoryUrl: varchar('repository_url', { length: 2048 }).notNull(),
     branch: varchar('branch', { length: 255 }).notNull().default('main'),
     installDirectory: varchar('install_directory', { length: 4096 }).notNull(),
+    sourceType: mysqlEnum('source_type', ['git', 'local']).notNull().default('git'),
     runtimeType: mysqlEnum('runtime_type', ['node', 'python', 'bun', 'other']).notNull(),
     installCommand: text('install_command'),
     buildCommand: text('build_command'),

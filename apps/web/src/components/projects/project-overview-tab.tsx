@@ -2,6 +2,7 @@ import {
   Activity,
   Clock3,
   Cpu,
+  FolderOpen,
   GitBranch,
   GitCommitHorizontal,
   MemoryStick,
@@ -74,10 +75,21 @@ export function ProjectOverviewTab({
             </Button>
           </CardHeader>
           <CardContent className="space-y-0 p-0">
-            <DetailRow icon={GitBranch} label="Repository" value={repositoryLabel(project.repositoryUrl)} mono />
-            <DetailRow icon={GitCommitHorizontal} label="Branch / commit" value={`${project.branch} · ${compactHash(project.lastCommitHash)}`} mono />
-            <DetailRow icon={GitCommitHorizontal} label="Last commit" value={project.lastCommitMessage ?? 'Not deployed yet'} />
-            <DetailRow icon={Network} label="Install directory" value={project.installDirectory} mono />
+            {project.sourceType === 'git' ? (
+              <>
+                <DetailRow icon={GitBranch} label="Repository" value={repositoryLabel(project.repositoryUrl)} mono />
+                <DetailRow icon={GitCommitHorizontal} label="Branch / commit" value={`${project.branch} · ${compactHash(project.lastCommitHash)}`} mono />
+                <DetailRow icon={GitCommitHorizontal} label="Last commit" value={project.lastCommitMessage ?? 'Not deployed yet'} />
+              </>
+            ) : (
+              <>
+                <DetailRow icon={FolderOpen} label="Source" value="Local folder (no clone or pull)" />
+                {project.lastCommitHash ? (
+                  <DetailRow icon={GitCommitHorizontal} label="Git snapshot" value={`${compactHash(project.lastCommitHash)} · ${project.lastCommitMessage ?? ''}`} mono />
+                ) : null}
+              </>
+            )}
+            <DetailRow icon={Network} label="Working directory" value={project.installDirectory} mono />
             <DetailRow label="Runtime" value={project.runtimeType} mono />
             <DetailRow label="Port" value={project.port ? String(project.port) : 'Not configured'} mono />
           </CardContent>

@@ -14,3 +14,4 @@ apps/server/drizzle/meta/_journal.json.bak
 .dev-data/
 .dev-projects/
 .test-repos/
+node-compile-cache/

@@ -117,7 +117,7 @@ export function ProjectDeploymentsTab({ project }: { project: ProjectDto }) {
                           <Eye className="h-3.5 w-3.5" />
                           Logs
                         </Button>
-                        {deployment.commitHash ? (
+                        {project.sourceType === 'git' && deployment.commitHash ? (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -143,9 +143,13 @@ export function ProjectDeploymentsTab({ project }: { project: ProjectDto }) {
         onOpenChange={(open) => {
           if (!open) setSelectedDeployment(null);
         }}
-        onRedeploy={(deployment) => {
-          if (deployment.commitHash) setRedeployCommit(deployment.commitHash);
-        }}
+        onRedeploy={
+          project.sourceType === 'git'
+            ? (deployment) => {
+                if (deployment.commitHash) setRedeployCommit(deployment.commitHash);
+              }
+            : undefined
+        }
       />
     </div>
   );

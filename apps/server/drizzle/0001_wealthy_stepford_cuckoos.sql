@@ -1,0 +1,1 @@
+ALTER TABLE `projects` ADD `source_type` enum('git','local') DEFAULT 'git' NOT NULL;

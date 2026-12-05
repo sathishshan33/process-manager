@@ -6,6 +6,9 @@
 export const RUNTIME_TYPES = ['node', 'python', 'bun', 'other'] as const;
 export type RuntimeType = (typeof RUNTIME_TYPES)[number];
 
+export const PROJECT_SOURCE_TYPES = ['git', 'local'] as const;
+export type ProjectSourceType = (typeof PROJECT_SOURCE_TYPES)[number];
+
 export const PROJECT_STATUSES = [
   'running',
   'stopped',
@@ -47,6 +50,7 @@ export interface ProjectDto {
   id: string;
   name: string;
   slug: string;
+  sourceType: ProjectSourceType;
   repositoryUrl: string;
   branch: string;
   installDirectory: string;
@@ -215,8 +219,11 @@ export interface DeployRequest {
 
 export interface ProjectCreateInput {
   name: string;
-  repositoryUrl: string;
-  branch: string;
+  sourceType?: ProjectSourceType;
+  /** Required when sourceType is "git". Ignored for local folders. */
+  repositoryUrl?: string;
+  /** Required when sourceType is "git". Ignored for local folders. */
+  branch?: string;
   installDirectory: string;
   runtimeType: RuntimeType;
   installCommand?: string | null;
@@ -231,7 +238,7 @@ export interface ProjectCreateInput {
   installOnDeploy?: boolean;
 }
 
-export type ProjectUpdateInput = Partial<ProjectCreateInput>;
+export type ProjectUpdateInput = Partial<Omit<ProjectCreateInput, 'sourceType'>>;
 
 export interface ManagerSettings {
   logRetentionDays: number;

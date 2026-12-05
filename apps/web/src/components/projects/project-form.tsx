@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { GitBranch, Plus, Trash2 } from 'lucide-react';
+import { FolderOpen, GitBranch, Plus, Trash2 } from 'lucide-react';
 import type {
   GitBranch as GitBranchType,
   ProjectCreateInput,
   ProjectDto,
+  ProjectSourceType,
   RestartPolicy,
   RuntimeType,
 } from '@process-manager/shared';
@@ -21,6 +22,7 @@ type EnvRow = { key: string; value: string };
 
 interface ProjectFormValue {
   name: string;
+  sourceType: ProjectSourceType;
   repositoryUrl: string;
   branch: string;
   installDirectory: string;
@@ -47,6 +49,7 @@ const RUNTIME_DEFAULTS: Record<RuntimeType, { install: string; start: string }> 
 function projectToValue(project?: ProjectDto): ProjectFormValue {
   return {
     name: project?.name ?? '',
+    sourceType: project?.sourceType ?? 'git',
     repositoryUrl: project?.repositoryUrl ?? '',
     branch: project?.branch ?? 'main',
     installDirectory: project?.installDirectory ?? '',
@@ -115,8 +118,16 @@ export function ProjectForm({
     event.preventDefault();
     setError(null);
     if (!values.name.trim()) return setError('Project name is required.');
-    if (!values.repositoryUrl.trim()) return setError('Git repository URL is required.');
-    if (!values.installDirectory.trim()) return setError('Installation directory is required.');
+    if (values.sourceType === 'git' && !values.repositoryUrl.trim()) {
+      return setError('Git repository URL is required for Git projects.');
+    }
+    if (!values.installDirectory.trim()) {
+      return setError(
+        values.sourceType === 'local'
+          ? 'Local project directory is required.'
+          : 'Installation directory is required.',
+      );
+    }
     if (!values.startCommand.trim()) return setError('Start command is required.');
     const environmentVariables: Record<string, string> = {};
     for (const row of envRows) {
@@ -130,8 +141,11 @@ export function ProjectForm({
     }
     const payload: ProjectCreateInput = {
       name: values.name.trim(),
-      repositoryUrl: values.repositoryUrl.trim(),
-      branch: values.branch.trim() || 'main',
+      ...(project ? {} : { sourceType: values.sourceType }),
+      repositoryUrl:
+        values.sourceType === 'git' ? values.repositoryUrl.trim() : undefined,
+      branch:
+        values.sourceType === 'git' ? values.branch.trim() || 'main' : 'local',
       installDirectory: values.installDirectory.trim(),
       runtimeType: values.runtimeType,
       installCommand: values.installCommand.trim() || null,
@@ -155,9 +169,62 @@ export function ProjectForm({
   return (
     <form onSubmit={(event) => void handleSubmit(event)} className={cn('space-y-5', className)}>
       <SectionCard
-        title="Repository & location"
-        description="Process-manager clones into this directory and restricts all file access to the manager's projects root."
+        title="Source & location"
+        description={
+          values.sourceType === 'git'
+            ? 'Git projects clone into PROCESS_MANAGER_PROJECTS_ROOT and pull the selected branch on every deploy.'
+            : 'Local projects use an existing folder directly. Corral runs install/build/start commands but never clones, fetches, or pulls.'
+        }
       >
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              {
+                value: 'git' as const,
+                title: 'Git repository',
+                copy: 'Clone under the projects root and deploy branches.',
+                icon: GitBranch,
+              },
+              {
+                value: 'local' as const,
+                title: 'Local folder',
+                copy: 'Use an existing checkout or any server folder.',
+                icon: FolderOpen,
+              },
+            ] as const
+          ).map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              disabled={Boolean(project)}
+              onClick={() => update('sourceType', option.value)}
+              className={cn(
+                'rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-70',
+                values.sourceType === option.value
+                  ? 'border-accent/35 bg-accent/[0.06]'
+                  : 'border-line bg-white/[0.015] hover:border-line-strong',
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <option.icon
+                  className={cn(
+                    'h-3.5 w-3.5',
+                    values.sourceType === option.value ? 'text-accent' : 'text-subtle',
+                  )}
+                />
+                <span className="text-[11.5px] font-medium text-ink">{option.title}</span>
+              </div>
+              <p className="mt-1 text-[9.5px] leading-4 text-subtle">{option.copy}</p>
+            </button>
+          ))}
+        </div>
+        {project ? (
+          <p className="text-[9.5px] text-subtle">
+            Source type is fixed after registration. You can change the directory below while the
+            application is stopped.
+          </p>
+        ) : null}
+
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Project name" required>
             <Input
@@ -181,44 +248,62 @@ export function ProjectForm({
             </Select>
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_170px]">
-          <Field label="Git repository" required hint="HTTPS, SSH, or git@host:path">
-            <Input
-              value={values.repositoryUrl}
-              onChange={(event) => update('repositoryUrl', event.target.value)}
-              placeholder="https://github.com/user/my-api.git"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </Field>
-          <Field label="Branch" required>
-            <Input
-              value={values.branch}
-              onChange={(event) => update('branch', event.target.value)}
-              placeholder="main"
-              list="process-manager-branch-options"
-              spellCheck={false}
-            />
-            <datalist id="process-manager-branch-options">
-              {branchOptions.map((branch) => (
-                <option key={branch.name} value={branch.name} />
-              ))}
-            </datalist>
-          </Field>
-        </div>
+
+        {values.sourceType === 'git' ? (
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_170px]">
+            <Field label="Git repository" required hint="HTTPS, SSH, or git@host:path">
+              <Input
+                value={values.repositoryUrl}
+                onChange={(event) => update('repositoryUrl', event.target.value)}
+                placeholder="https://github.com/user/my-api.git"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+            <Field label="Branch" required>
+              <Input
+                value={values.branch}
+                onChange={(event) => update('branch', event.target.value)}
+                placeholder="main"
+                list="process-manager-branch-options"
+                spellCheck={false}
+              />
+              <datalist id="process-manager-branch-options">
+                {branchOptions.map((branch) => (
+                  <option key={branch.name} value={branch.name} />
+                ))}
+              </datalist>
+            </Field>
+          </div>
+        ) : null}
+
         <Field
-          label="Installation directory"
+          label={values.sourceType === 'local' ? 'Project directory' : 'Installation directory'}
           required
-          hint="Inside PROCESS_MANAGER_PROJECTS_ROOT"
+          hint={
+            values.sourceType === 'local'
+              ? 'Absolute path to an existing folder'
+              : 'Inside PROCESS_MANAGER_PROJECTS_ROOT'
+          }
         >
           <Input
             value={values.installDirectory}
             onChange={(event) => update('installDirectory', event.target.value)}
-            placeholder="$HOME/Server/my-api"
+            placeholder={
+              values.sourceType === 'local'
+                ? '/home/sathishshan/projects/my-api'
+                : '$HOME/Server/my-api'
+            }
             spellCheck={false}
             className="font-mono text-[12px]"
           />
         </Field>
+        {values.sourceType === 'local' ? (
+          <p className="rounded-md border border-line/70 bg-white/[0.015] px-3 py-2 text-[10px] leading-5 text-subtle">
+            The folder must already exist on the server and be readable by the daemon user. Git is
+            optional; existing Git metadata is shown read-only but will not be updated automatically.
+          </p>
+        ) : null}
       </SectionCard>
 
       <SectionCard

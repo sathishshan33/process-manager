@@ -6,6 +6,7 @@ import {
   Boxes,
   Clock3,
   Cpu,
+  FolderOpen,
   GitBranch,
   HardDrive,
   Layers,
@@ -388,10 +389,20 @@ function ProjectRow({
               <RuntimeBadge runtime={project.runtimeType} />
             </div>
             <div className="mt-0.5 flex items-center gap-1.5 text-[9.5px] text-subtle">
-              <GitBranch className="h-2.5 w-2.5 shrink-0" />
-              <span className="truncate">{repositoryLabel(project.repositoryUrl)}</span>
-              <span className="text-subtle/40">·</span>
-              <span className="font-mono">{project.branch}</span>
+              {project.sourceType === 'local' ? (
+                <>
+                  <FolderOpen className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">{project.installDirectory}</span>
+                  <span className="rounded border border-line px-1 font-mono text-[8px] uppercase">local</span>
+                </>
+              ) : (
+                <>
+                  <GitBranch className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">{repositoryLabel(project.repositoryUrl)}</span>
+                  <span className="text-subtle/40">·</span>
+                  <span className="font-mono">{project.branch}</span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -438,8 +449,17 @@ function ProjectMobileRow({
           <div className="min-w-0">
             <div className="truncate text-[12px] font-medium text-ink">{project.name}</div>
             <div className="mt-0.5 flex items-center gap-1 text-[9.5px] text-subtle">
-              <GitBranch className="h-2.5 w-2.5" />
-              <span className="truncate">{repositoryLabel(project.repositoryUrl)}</span>
+              {project.sourceType === 'local' ? (
+                <>
+                  <FolderOpen className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">{project.installDirectory}</span>
+                </>
+              ) : (
+                <>
+                  <GitBranch className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">{repositoryLabel(project.repositoryUrl)}</span>
+                </>
+              )}
             </div>
           </div>
         </div>

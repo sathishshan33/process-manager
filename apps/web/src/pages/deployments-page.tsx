@@ -173,7 +173,7 @@ export function DeploymentsPage() {
                           <Eye className="h-3.5 w-3.5" />
                           Logs
                         </Button>
-                        {deployment.commitHash ? (
+                        {deployment.commitHash && deployment.branch !== 'local' ? (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -205,7 +205,7 @@ export function DeploymentsPage() {
           if (!open) setSelectedDeployment(null);
         }}
         onRedeploy={(deployment) => {
-          if (deployment.commitHash) {
+          if (deployment.commitHash && deployment.branch !== 'local') {
             setRedeploy({ projectId: deployment.projectId, commitHash: deployment.commitHash });
           }
         }}

@@ -2,6 +2,7 @@ import { lstat, rm } from 'node:fs/promises';
 import type {
   ProjectCreateInput,
   ProjectDto,
+  ProjectSourceType,
   ProjectUpdateInput,
   RestartPolicy,
   RuntimeType,
@@ -16,7 +17,13 @@ import {
 } from '../../lib/crypto.js';
 import { AppError, ConflictError, ValidationError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
-import { normalizeBranch, normalizePort, validateProjectDirectory } from '../../lib/paths.js';
+import {
+  assertSafeLocalDeletion,
+  normalizeBranch,
+  normalizePort,
+  validateLocalProjectDirectory,
+  validateProjectDirectory,
+} from '../../lib/paths.js';
 import { assertValidCommand } from '../../lib/command.js';
 import type { ProjectRow } from '../../db/schema.js';
 import { validateRepositoryUrl } from '../git/git-manager.js';
@@ -37,6 +44,7 @@ import {
 
 const RUNTIME_TYPES: RuntimeType[] = ['node', 'python', 'bun', 'other'];
 const RESTART_POLICIES: RestartPolicy[] = ['always', 'on-failure', 'never'];
+const SOURCE_TYPES: ProjectSourceType[] = ['git', 'local'];
 
 export class ProjectsService {
   constructor(
@@ -67,12 +75,21 @@ export class ProjectsService {
     if (await findProjectByName(name)) {
       throw new ConflictError(`A project named "${name}" already exists`);
     }
-    const directory = await validateProjectDirectory(input.installDirectory);
+    const sourceType = input.sourceType ?? 'git';
+    if (!SOURCE_TYPES.includes(sourceType)) {
+      throw new ValidationError('Unsupported project source type');
+    }
+    const isLocal = sourceType === 'local';
+    const directory = isLocal
+      ? await validateLocalProjectDirectory(input.installDirectory)
+      : await validateProjectDirectory(input.installDirectory);
     if (await findProjectByDirectory(directory)) {
       throw new ConflictError(`Another project already uses ${directory}`);
     }
-    const repositoryUrl = validateRepositoryUrl(input.repositoryUrl);
-    const branch = normalizeBranch(input.branch || 'main');
+    const repositoryUrl = isLocal
+      ? ''
+      : validateRepositoryUrl(input.repositoryUrl ?? '');
+    const branch = isLocal ? 'local' : normalizeBranch(input.branch || 'main');
     if (!RUNTIME_TYPES.includes(input.runtimeType)) {
       throw new ValidationError('Unsupported runtime type');
     }
@@ -96,6 +113,7 @@ export class ProjectsService {
       repositoryUrl,
       branch,
       installDirectory: directory,
+      sourceType,
       runtimeType: input.runtimeType,
       installCommand: blankToNull(input.installCommand),
       buildCommand: blankToNull(input.buildCommand),
@@ -133,7 +151,9 @@ export class ProjectsService {
     }
     const directory =
       input.installDirectory !== undefined
-        ? await validateProjectDirectory(input.installDirectory)
+        ? existing.sourceType === 'local'
+          ? await validateLocalProjectDirectory(input.installDirectory)
+          : await validateProjectDirectory(input.installDirectory)
         : existing.installDirectory;
     if (directory !== existing.installDirectory) {
       const runtime = this.processes.getRuntime(id);
@@ -145,8 +165,12 @@ export class ProjectsService {
         throw new ConflictError(`Another project already uses ${directory}`);
       }
     }
-    if (input.repositoryUrl !== undefined) validateRepositoryUrl(input.repositoryUrl);
-    if (input.branch !== undefined) normalizeBranch(input.branch);
+    if (existing.sourceType === 'git' && input.repositoryUrl !== undefined) {
+      validateRepositoryUrl(input.repositoryUrl);
+    }
+    if (existing.sourceType === 'git' && input.branch !== undefined) {
+      normalizeBranch(input.branch);
+    }
     if (input.startCommand !== undefined) {
       assertValidCommand(input.startCommand, 'Start command');
       if (!input.startCommand.trim()) throw new ValidationError('Start command is required');
@@ -172,9 +196,12 @@ export class ProjectsService {
 
     const patch: Partial<typeof existing> = {};
     if (input.name !== undefined) patch.name = validateName(input.name);
-    if (input.repositoryUrl !== undefined)
+    if (existing.sourceType === 'git' && input.repositoryUrl !== undefined) {
       patch.repositoryUrl = validateRepositoryUrl(input.repositoryUrl);
-    if (input.branch !== undefined) patch.branch = normalizeBranch(input.branch);
+    }
+    if (existing.sourceType === 'git' && input.branch !== undefined) {
+      patch.branch = normalizeBranch(input.branch);
+    }
     if (input.installDirectory !== undefined) patch.installDirectory = directory;
     if (input.runtimeType !== undefined) patch.runtimeType = input.runtimeType;
     if (input.installCommand !== undefined) patch.installCommand = blankToNull(input.installCommand);
@@ -238,7 +265,11 @@ export class ProjectsService {
       await setDesiredState(id, 'stopped');
 
       if (options.deleteDirectory) {
-        const directory = await validateProjectDirectory(project.installDirectory);
+        const directory =
+          project.sourceType === 'local'
+            ? await validateLocalProjectDirectory(project.installDirectory)
+            : await validateProjectDirectory(project.installDirectory);
+        if (project.sourceType === 'local') await assertSafeLocalDeletion(directory);
         const info = await lstat(directory).catch(() => null);
         if (info) {
           if (info.isSymbolicLink()) {
@@ -265,6 +296,7 @@ export class ProjectsService {
       id: row.id,
       name: row.name,
       slug: row.slug,
+      sourceType: row.sourceType,
       repositoryUrl: row.repositoryUrl,
       branch: row.branch,
       installDirectory: row.installDirectory,

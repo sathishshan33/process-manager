@@ -1,6 +1,13 @@
 import * as React from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, GitBranch, Settings2, TriangleAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  ExternalLink,
+  FolderOpen,
+  GitBranch,
+  Settings2,
+  TriangleAlert,
+} from 'lucide-react';
 import { ProjectActions } from '@/components/projects/project-actions';
 import { ProjectConfigurationTab } from '@/components/projects/project-configuration-tab';
 import { ProjectDeploymentsTab } from '@/components/projects/project-deployments-tab';
@@ -89,10 +96,20 @@ export function ProjectDetailPage() {
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10.5px] text-subtle">
               <span className="inline-flex items-center gap-1.5">
-                <GitBranch className="h-3 w-3" />
-                {repositoryLabel(data.repositoryUrl)}
+                {data.sourceType === 'local' ? (
+                  <FolderOpen className="h-3 w-3" />
+                ) : (
+                  <GitBranch className="h-3 w-3" />
+                )}
+                {data.sourceType === 'local' ? data.installDirectory : repositoryLabel(data.repositoryUrl)}
               </span>
-              <span className="font-mono text-subtle/50">{data.branch}</span>
+              {data.sourceType === 'git' ? (
+                <span className="font-mono text-subtle/50">{data.branch}</span>
+              ) : (
+                <span className="rounded border border-line px-1 font-mono text-[8px] uppercase">
+                  local
+                </span>
+              )}
               <span className="text-subtle/40">·</span>
               <span>
                 {data.lastDeployedAt

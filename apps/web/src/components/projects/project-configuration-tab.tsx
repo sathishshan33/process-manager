@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
+  FolderOpen,
   GitBranch,
   GitCommitHorizontal,
   RefreshCw,
@@ -41,58 +42,88 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
   return (
     <div className="space-y-4">
       <SectionCard
-        title="Git state"
-        description="Read directly from the working tree. Deploys verify origin and refuse to discard local changes unless explicitly forced."
+        title={project.sourceType === 'local' ? 'Source folder' : 'Git state'}
+        description={
+          project.sourceType === 'local'
+            ? 'This project runs directly from an existing folder. Deployments do not clone, fetch, or pull Git changes.'
+            : 'Read directly from the working tree. Deploys verify origin and refuse to discard local changes unless explicitly forced.'
+        }
         actions={
           <Button
             variant="ghost"
             size="icon-sm"
             onClick={() => void gitStatus.refetch()}
-            aria-label="Refresh Git state"
+            aria-label="Refresh source state"
           >
             <RefreshCw className={gitStatus.isFetching ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
           </Button>
         }
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <GitCell icon={GitBranch} label="Branch" value={status?.branch ?? project.branch} mono />
-          <GitCell
-            icon={GitCommitHorizontal}
-            label="Commit"
-            value={status?.commitHash ? compactHash(status.commitHash) : project.lastCommitHash ? compactHash(project.lastCommitHash) : '—'}
-            mono
-          />
-          <GitCell
-            icon={Check}
-            label="Working tree"
-            value={
-              status?.isRepo
-                ? status.dirty
-                  ? `${status.files.length} changed`
-                  : 'Clean'
-                : 'Not cloned'
-            }
-            danger={Boolean(status?.dirty)}
-          />
-          <GitCell label="Ahead / behind" value={status ? `↑${status.ahead} ↓${status.behind}` : '—'} mono />
-        </div>
-        {status?.dirty ? (
-          <div className="rounded-md border border-warning/20 bg-warning/[0.04] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-warning">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              Local changes present
+        {project.sourceType === 'local' ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <GitCell icon={FolderOpen} label="Project directory" value={project.installDirectory} mono />
+              <GitCell
+                icon={GitBranch}
+                label="Git metadata"
+                value={
+                  status?.isRepo
+                    ? `${status.branch} · ${compactHash(status.commitHash)}`
+                    : 'Not a Git repository'
+                }
+                mono
+              />
+              <GitCell icon={Check} label="Deploy mode" value="Local folder (read-only Git)" />
             </div>
-            <div className="mt-1.5 max-h-28 space-y-0.5 overflow-y-auto font-mono text-[9.5px] text-subtle">
-              {status.files.slice(0, 30).map((file) => (
-                <div key={file} className="truncate">{file}</div>
-              ))}
+            <p className="text-[10px] leading-5 text-subtle">
+              Install/build commands run in this folder, then the process restarts. Update the folder
+              contents through your own Git workflow before deploying.
+              {project.lastDeployedAt ? ` Last deployed ${relativeTime(project.lastDeployedAt)}.` : ''}
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <GitCell icon={GitBranch} label="Branch" value={status?.branch ?? project.branch} mono />
+              <GitCell
+                icon={GitCommitHorizontal}
+                label="Commit"
+                value={status?.commitHash ? compactHash(status.commitHash) : project.lastCommitHash ? compactHash(project.lastCommitHash) : '—'}
+                mono
+              />
+              <GitCell
+                icon={Check}
+                label="Working tree"
+                value={
+                  status?.isRepo
+                    ? status.dirty
+                      ? `${status.files.length} changed`
+                      : 'Clean'
+                    : 'Not cloned'
+                }
+                danger={Boolean(status?.dirty)}
+              />
+              <GitCell label="Ahead / behind" value={status ? `↑${status.ahead} ↓${status.behind}` : '—'} mono />
             </div>
-          </div>
-        ) : null}
-        <p className="text-[10px] text-subtle">
-          Last observed commit: {status?.commitMessage ?? project.lastCommitMessage ?? 'not deployed yet'}
-          {project.lastDeployedAt ? ` · deployed ${relativeTime(project.lastDeployedAt)}` : ''}
-        </p>
+            {status?.dirty ? (
+              <div className="rounded-md border border-warning/20 bg-warning/[0.04] px-3 py-2.5">
+                <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-warning">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Local changes present
+                </div>
+                <div className="mt-1.5 max-h-28 space-y-0.5 overflow-y-auto font-mono text-[9.5px] text-subtle">
+                  {status.files.slice(0, 30).map((file) => (
+                    <div key={file} className="truncate">{file}</div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <p className="text-[10px] text-subtle">
+              Last observed commit: {status?.commitMessage ?? project.lastCommitMessage ?? 'not deployed yet'}
+              {project.lastDeployedAt ? ` · deployed ${relativeTime(project.lastDeployedAt)}` : ''}
+            </p>
+          </>
+        )}
       </SectionCard>
 
       <div>
@@ -108,7 +139,7 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
         <ProjectForm
           key={project.updatedAt}
           project={project}
-          branchOptions={branches.data ?? []}
+          branchOptions={project.sourceType === 'git' ? branches.data ?? [] : []}
           submitLabel="Save changes"
           isSubmitting={update.isPending}
           onSubmit={async (input) => {
@@ -129,7 +160,7 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
               Delete application process
             </div>
             <p className="mt-0.5 max-w-lg text-[10.5px] leading-5 text-subtle">
-              Stops the running process and marks the project stopped. Configuration, Git repository,
+              Stops the running process and marks the project stopped. Configuration, project files,
               and logs are kept.
             </p>
           </div>

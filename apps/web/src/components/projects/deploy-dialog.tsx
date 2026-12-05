@@ -89,9 +89,9 @@ export function DeployDialog({
     setShowOptions(false);
     try {
       const request: DeployRequest = {
-        force: force || undefined,
         installDependencies,
-        ...(commitHash ? { commitHash } : {}),
+        ...(project.sourceType === 'git' && force ? { force: true } : {}),
+        ...(project.sourceType === 'git' && commitHash ? { commitHash } : {}),
       };
       await deploy.mutateAsync({ projectId: project.id, ...request });
       setPhase('success');
@@ -123,9 +123,11 @@ export function DeployDialog({
             <div>
               <DialogTitle>Deploy {project.name}</DialogTitle>
               <DialogDescription className="mt-0.5">
-                {commitHash
-                  ? `Redeploy commit ${commitHash.slice(0, 8)} from ${project.branch}.`
-                  : `Build and restart from branch ${project.branch}.`}
+                {project.sourceType === 'local'
+                  ? 'Run install/build commands in the local folder, then restart the process.'
+                  : commitHash
+                    ? `Redeploy commit ${commitHash.slice(0, 8)} from ${project.branch}.`
+                    : `Build and restart from branch ${project.branch}.`}
               </DialogDescription>
             </div>
           </div>
@@ -141,11 +143,19 @@ export function DeployDialog({
                   </div>
                   <div className="min-w-0">
                     <div className="text-[12px] font-medium text-ink">
-                      {project.repositoryUrl}
+                      {project.sourceType === 'local'
+                        ? project.installDirectory
+                        : project.repositoryUrl}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-subtle">
-                      <span>branch {project.branch}</span>
-                      <span className="truncate">{project.installDirectory}</span>
+                      {project.sourceType === 'git' ? (
+                        <span>branch {project.branch}</span>
+                      ) : (
+                        <span>local folder · no clone or pull</span>
+                      )}
+                      {project.sourceType === 'git' ? (
+                        <span className="truncate">{project.installDirectory}</span>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -167,18 +177,20 @@ export function DeployDialog({
                     disabled={!project.installCommand}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-white/[0.015] px-3.5 py-3">
-                  <div>
-                    <Label className="normal-case tracking-normal text-[12px] text-ink">
-                      Force checkout
-                    </Label>
-                    <p className="mt-0.5 text-[11px] text-subtle">
-                      Discard tracked local changes. Untracked files are kept.
-                    </p>
+                {project.sourceType === 'git' ? (
+                  <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-white/[0.015] px-3.5 py-3">
+                    <div>
+                      <Label className="normal-case tracking-normal text-[12px] text-ink">
+                        Force checkout
+                      </Label>
+                      <p className="mt-0.5 text-[11px] text-subtle">
+                        Discard tracked local changes. Untracked files are kept.
+                      </p>
+                    </div>
+                    <Switch checked={force} onCheckedChange={setForce} />
                   </div>
-                  <Switch checked={force} onCheckedChange={setForce} />
-                </div>
-                {force ? (
+                ) : null}
+                {project.sourceType === 'git' && force ? (
                   <div className="flex gap-2 rounded-md border border-warning/20 bg-warning/[0.06] px-3 py-2.5 text-[11px] leading-5 text-warning/90">
                     <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     Local commits aren&apos;t deleted, but tracked uncommitted changes will be
@@ -192,16 +204,19 @@ export function DeployDialog({
                   Pipeline
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
-                  {['clone / verify', 'fetch', 'checkout', 'install', 'build', 'stop', 'start', 'record'].map(
-                    (step, index) => (
-                      <React.Fragment key={step}>
-                        <span className="rounded border border-line bg-elevated/50 px-1.5 py-0.5 font-mono text-[9.5px]">
-                          {step}
-                        </span>
-                        {index < 7 ? <ChevronDown className="h-2.5 w-2.5 -rotate-90 text-subtle/60" /> : null}
-                      </React.Fragment>
-                    ),
-                  )}
+                  {(project.sourceType === 'git'
+                    ? ['clone / verify', 'fetch', 'checkout', 'install', 'build', 'stop', 'start', 'record']
+                    : ['validate folder', 'install', 'build', 'stop', 'start', 'record']
+                  ).map((step, index, steps) => (
+                    <React.Fragment key={step}>
+                      <span className="rounded border border-line bg-elevated/50 px-1.5 py-0.5 font-mono text-[9.5px]">
+                        {step}
+                      </span>
+                      {index < steps.length - 1 ? (
+                        <ChevronDown className="h-2.5 w-2.5 -rotate-90 text-subtle/60" />
+                      ) : null}
+                    </React.Fragment>
+                  ))}
                 </div>
               </div>
             </div>

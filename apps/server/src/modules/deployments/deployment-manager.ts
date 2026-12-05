@@ -3,9 +3,10 @@ import { actionQueue } from '../../lib/async-queue.js';
 import { safeChildEnv } from '../../lib/child-env.js';
 import { parseCommand } from '../../lib/command.js';
 import { decryptJson, newId } from '../../lib/crypto.js';
-import { AppError, errorMessage } from '../../lib/errors.js';
+import { AppError, ValidationError, errorMessage } from '../../lib/errors.js';
 import { events } from '../../lib/events.js';
 import { logger } from '../../lib/logger.js';
+import { validateLocalProjectDirectory } from '../../lib/paths.js';
 import { runProcess } from '../../lib/supervisor.js';
 import type { ProjectRow } from '../../db/schema.js';
 import { config } from '../../config.js';
@@ -49,10 +50,10 @@ export class DeploymentManager {
         id: deploymentId,
         projectId,
         branch: project.branch,
-        trigger: request.commitHash ? 'rollback' : 'manual',
+        trigger: project.sourceType === 'git' && request.commitHash ? 'rollback' : 'manual',
         options: {
           commitHash: request.commitHash ?? null,
-          force: request.force ?? false,
+          force: project.sourceType === 'git' ? (request.force ?? false) : false,
           installDependencies: request.installDependencies ?? project.installOnDeploy,
         },
       });
@@ -97,28 +98,55 @@ export class DeploymentManager {
       try {
         await append('system', `Deployment ${deploymentId} started for ${project.name}.`);
         const directory = project.installDirectory;
+        let commit: { hash: string | null; message: string | null };
 
-        await append('system', 'Step 1/8 — checking repository…');
-        await this.git.clone({
-          repositoryUrl: project.repositoryUrl,
-          branch: project.branch,
-          installDirectory: directory,
-          log: (stream, message) => {
-            void append(stream, message);
-          },
-        });
+        if (project.sourceType === 'local') {
+          if (request.commitHash) {
+            throw new ValidationError(
+              'Local projects do not support deploying a Git commit. Update the folder contents directly.',
+            );
+          }
+          await append('system', 'Step 1/8 — local project source selected…');
+          await append('system', `Step 2/8 — validating local directory: ${directory}`);
+          await validateLocalProjectDirectory(directory);
+          await append(
+            'system',
+            'Step 3/8 — local folder: clone, fetch, and checkout are skipped.',
+          );
+          commit = { hash: null, message: null };
+          if (await this.git.isRepository(directory)) {
+            const localGit = await this.git.currentCommit(directory).catch(() => null);
+            if (localGit) {
+              commit = { hash: localGit.hash, message: localGit.message };
+              await append(
+                'system',
+                `Local Git checkout detected at ${localGit.hash.slice(0, 8)} — ${localGit.message} (read-only metadata; not pulled).`,
+              );
+            }
+          }
+        } else {
+          await append('system', 'Step 1/8 — checking repository…');
+          await this.git.clone({
+            repositoryUrl: project.repositoryUrl,
+            branch: project.branch,
+            installDirectory: directory,
+            log: (stream, message) => {
+              void append(stream, message);
+            },
+          });
 
-        await append('system', 'Step 2/8 — fetching latest Git changes…');
-        await append('system', 'Step 3/8 — checking out selected revision…');
-        const commit = await this.git.deployCheckout({
-          directory,
-          branch: project.branch,
-          commitHash: request.commitHash,
-          force: request.force,
-          log: (stream, message) => {
-            void append(stream, message);
-          },
-        });
+          await append('system', 'Step 2/8 — fetching latest Git changes…');
+          await append('system', 'Step 3/8 — checking out selected revision…');
+          commit = await this.git.deployCheckout({
+            directory,
+            branch: project.branch,
+            commitHash: request.commitHash,
+            force: request.force,
+            log: (stream, message) => {
+              void append(stream, message);
+            },
+          });
+        }
 
         const installDependencies = request.installDependencies ?? project.installOnDeploy;
         if (project.installCommand && installDependencies) {

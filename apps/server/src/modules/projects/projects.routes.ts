@@ -15,8 +15,9 @@ const envSchema = z.record(z.string().max(128), z.string().max(16_384));
 const createSchema = z
   .object({
     name: z.string().min(2).max(80),
-    repositoryUrl: z.string().min(1).max(2048),
-    branch: z.string().min(1).max(255).default('main'),
+    sourceType: z.enum(['git', 'local']).optional(),
+    repositoryUrl: z.string().min(1).max(2048).optional(),
+    branch: z.string().min(1).max(255).optional(),
     installDirectory: z.string().min(1).max(4096),
     runtimeType: z.enum(['node', 'python', 'bun', 'other']),
     installCommand: z.string().max(4096).nullable().optional(),

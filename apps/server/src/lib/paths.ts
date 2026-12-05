@@ -1,7 +1,23 @@
 import { realpath, stat, mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { config, expandHome } from '../config.js';
 import { ValidationError } from './errors.js';
+
+const PROTECTED_LOCAL_DIRECTORIES = [
+  '/etc',
+  '/usr',
+  '/bin',
+  '/sbin',
+  '/lib',
+  '/lib32',
+  '/lib64',
+  '/boot',
+  '/proc',
+  '/sys',
+  '/dev',
+  '/run',
+];
 
 export function isPathInside(child: string, parent: string): boolean {
   const relative = path.relative(parent, child);
@@ -58,6 +74,74 @@ export async function validateProjectDirectory(input: string): Promise<string> {
   }
 
   return target;
+}
+
+/**
+ * Local projects point at an existing folder anywhere on the host. Corral never
+ * clones, fetches, or checks out in this mode — it only runs the configured
+ * install/build/start commands in that directory.
+ */
+export async function validateLocalProjectDirectory(input: string): Promise<string> {
+  if (!input || !input.trim()) throw new ValidationError('Project directory is required');
+  if (input.includes('\0')) throw new ValidationError('Project directory is invalid');
+
+  const expanded = expandHome(input);
+  if (!path.isAbsolute(expanded)) {
+    throw new ValidationError('Local project directory must be an absolute path');
+  }
+  const target = path.resolve(expanded);
+
+  let info;
+  try {
+    info = await stat(target);
+  } catch {
+    throw new ValidationError(`Local project directory does not exist: ${target}`);
+  }
+  if (!info.isDirectory()) {
+    throw new ValidationError(`Local project path is not a directory: ${target}`);
+  }
+
+  const real = await realpath(target);
+  if (real === path.parse(real).root) {
+    throw new ValidationError('The filesystem root cannot be used as a project directory');
+  }
+
+  const home = await realpath(homedir()).catch(() => homedir());
+  if (real === home) {
+    throw new ValidationError('The home directory itself cannot be used as a project directory');
+  }
+
+  if (process.platform === 'linux') {
+    for (const blocked of PROTECTED_LOCAL_DIRECTORIES) {
+      if (real === blocked || isPathInside(real, blocked)) {
+        throw new ValidationError(`System directory ${blocked} cannot be used as a project directory`);
+      }
+    }
+  }
+
+  return real;
+}
+
+/** Extra guard before recursively deleting a local project's directory. */
+export async function assertSafeLocalDeletion(input: string): Promise<void> {
+  const real = await realpath(input);
+  const home = await realpath(homedir()).catch(() => homedir());
+  const protectedPaths = [config.repoRoot, config.dataDir, config.projectsRoot];
+
+  for (const protectedPath of protectedPaths) {
+    const resolved = path.resolve(protectedPath);
+    if (real === resolved || isPathInside(resolved, real)) {
+      throw new ValidationError(
+        `Refusing to delete ${real} because it contains Process-manager's own files at ${resolved}`,
+      );
+    }
+  }
+
+  if (real === home || isPathInside(home, real)) {
+    throw new ValidationError(
+      `Refusing to delete ${real} because it contains the user's home directory`,
+    );
+  }
 }
 
 export function normalizeBranch(branch: string): string {
