@@ -154,11 +154,10 @@ npm ci
 npm run hash-password
 openssl rand -base64 48   # PROCESS_MANAGER_SESSION_SECRET
 openssl rand -hex 32      # PROCESS_MANAGER_ENCRYPTION_KEY
-touch .env
 ${EDITOR:-nano} .env
 ```
 
-Create `.env` with the following values. The file is gitignored and must stay on the server only:
+This private repository tracks `.env`. Review the committed values and update them for the target server. Use the following keys as the baseline:
 
 ```dotenv
 NODE_ENV=production
