@@ -1,0 +1,347 @@
+import { lstat, rm } from 'node:fs/promises';
+import type {
+  ProjectCreateInput,
+  ProjectDto,
+  ProjectUpdateInput,
+  RestartPolicy,
+  RuntimeType,
+} from '@process-manager/shared';
+import { actionQueue } from '../../lib/async-queue.js';
+import {
+  decryptJson,
+  encryptJson,
+  mergeMaskedEnvironment,
+  newId,
+  validateEnvironmentVariables,
+} from '../../lib/crypto.js';
+import { AppError, ConflictError, ValidationError } from '../../lib/errors.js';
+import { logger } from '../../lib/logger.js';
+import { normalizeBranch, normalizePort, validateProjectDirectory } from '../../lib/paths.js';
+import { assertValidCommand } from '../../lib/command.js';
+import type { ProjectRow } from '../../db/schema.js';
+import { validateRepositoryUrl } from '../git/git-manager.js';
+import { LogManager } from '../logs/log-manager.js';
+import { ProcessManager } from '../processes/process-manager.js';
+import type { SettingsService } from '../settings/settings.service.js';
+import {
+  deleteProjectRow,
+  findProjectByDirectory,
+  findProjectByName,
+  findProjectBySlug,
+  findProjectRow,
+  insertProject,
+  listProjectRows,
+  setDesiredState,
+  updateProjectRow,
+} from './projects.repository.js';
+
+const RUNTIME_TYPES: RuntimeType[] = ['node', 'python', 'bun', 'other'];
+const RESTART_POLICIES: RestartPolicy[] = ['always', 'on-failure', 'never'];
+
+export class ProjectsService {
+  constructor(
+    private readonly processes: ProcessManager,
+    private readonly logs: LogManager,
+    private readonly settings: SettingsService,
+  ) {}
+
+  async list(): Promise<ProjectDto[]> {
+    const rows = await listProjectRows();
+    return rows.map((row) => this.toDto(row));
+  }
+
+  async get(id: string): Promise<ProjectDto> {
+    const row = await findProjectRow(id);
+    if (!row) throw new AppError('Project not found', { statusCode: 404, code: 'not_found' });
+    return this.toDto(row);
+  }
+
+  async getRow(id: string): Promise<ProjectRow> {
+    const row = await findProjectRow(id);
+    if (!row) throw new AppError('Project not found', { statusCode: 404, code: 'not_found' });
+    return row;
+  }
+
+  async create(input: ProjectCreateInput): Promise<ProjectDto> {
+    const name = validateName(input.name);
+    if (await findProjectByName(name)) {
+      throw new ConflictError(`A project named "${name}" already exists`);
+    }
+    const directory = await validateProjectDirectory(input.installDirectory);
+    if (await findProjectByDirectory(directory)) {
+      throw new ConflictError(`Another project already uses ${directory}`);
+    }
+    const repositoryUrl = validateRepositoryUrl(input.repositoryUrl);
+    const branch = normalizeBranch(input.branch || 'main');
+    if (!RUNTIME_TYPES.includes(input.runtimeType)) {
+      throw new ValidationError('Unsupported runtime type');
+    }
+    assertValidCommand(input.startCommand, 'Start command');
+    assertValidCommand(input.installCommand, 'Install command');
+    assertValidCommand(input.buildCommand, 'Build command');
+    if (!input.startCommand?.trim()) throw new ValidationError('Start command is required');
+    const environment = validateEnvironmentVariables(input.environmentVariables);
+    const port = normalizePort(input.port);
+    const restartPolicy = input.restartPolicy ?? 'on-failure';
+    if (!RESTART_POLICIES.includes(restartPolicy)) {
+      throw new ValidationError('Invalid restart policy');
+    }
+    const id = newId();
+    const slug = await uniqueSlug(name);
+    const now = new Date();
+    await insertProject({
+      id,
+      name,
+      slug,
+      repositoryUrl,
+      branch,
+      installDirectory: directory,
+      runtimeType: input.runtimeType,
+      installCommand: blankToNull(input.installCommand),
+      buildCommand: blankToNull(input.buildCommand),
+      startCommand: input.startCommand.trim(),
+      environmentVariables: encryptJson(environment),
+      port,
+      desiredState: 'stopped',
+      restartPolicy,
+      maxRestarts: clamp(input.maxRestarts ?? 5, 0, 100),
+      restartDelayMs: clamp(input.restartDelayMs ?? 2_000, 0, 300_000),
+      stopTimeoutMs: clamp(
+        input.stopTimeoutMs ?? this.settings.get().defaultStopTimeoutMs,
+        500,
+        120_000,
+      ),
+      installOnDeploy: input.installOnDeploy ?? true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    this.logs.configureProject(id, environment);
+    const row = await findProjectRow(id);
+    if (!row) throw new AppError('Project could not be created');
+    logger.info({ projectId: id, name }, 'project registered');
+    return this.toDto(row);
+  }
+
+  async update(id: string, input: ProjectUpdateInput): Promise<ProjectDto> {
+    const existing = await this.getRow(id);
+    if (input.name !== undefined) {
+      const name = validateName(input.name);
+      const duplicate = await findProjectByName(name);
+      if (duplicate && duplicate.id !== id) {
+        throw new ConflictError(`A project named "${name}" already exists`);
+      }
+    }
+    const directory =
+      input.installDirectory !== undefined
+        ? await validateProjectDirectory(input.installDirectory)
+        : existing.installDirectory;
+    if (directory !== existing.installDirectory) {
+      const runtime = this.processes.getRuntime(id);
+      if (runtime.status === 'running' || runtime.status === 'starting') {
+        throw new ConflictError('Stop the application before changing its installation directory');
+      }
+      const duplicate = await findProjectByDirectory(directory);
+      if (duplicate && duplicate.id !== id) {
+        throw new ConflictError(`Another project already uses ${directory}`);
+      }
+    }
+    if (input.repositoryUrl !== undefined) validateRepositoryUrl(input.repositoryUrl);
+    if (input.branch !== undefined) normalizeBranch(input.branch);
+    if (input.startCommand !== undefined) {
+      assertValidCommand(input.startCommand, 'Start command');
+      if (!input.startCommand.trim()) throw new ValidationError('Start command is required');
+    }
+    assertValidCommand(input.installCommand, 'Install command');
+    assertValidCommand(input.buildCommand, 'Build command');
+    if (input.runtimeType !== undefined && !RUNTIME_TYPES.includes(input.runtimeType)) {
+      throw new ValidationError('Unsupported runtime type');
+    }
+    if (input.restartPolicy !== undefined && !RESTART_POLICIES.includes(input.restartPolicy)) {
+      throw new ValidationError('Invalid restart policy');
+    }
+    if (input.environmentVariables !== undefined) {
+      const previous = this.safeEnvironment(existing);
+      validateEnvironmentVariables(
+        mergeMaskedEnvironment(previous, input.environmentVariables),
+      );
+      this.logs.configureProject(
+        id,
+        mergeMaskedEnvironment(previous, input.environmentVariables),
+      );
+    }
+
+    const patch: Partial<typeof existing> = {};
+    if (input.name !== undefined) patch.name = validateName(input.name);
+    if (input.repositoryUrl !== undefined)
+      patch.repositoryUrl = validateRepositoryUrl(input.repositoryUrl);
+    if (input.branch !== undefined) patch.branch = normalizeBranch(input.branch);
+    if (input.installDirectory !== undefined) patch.installDirectory = directory;
+    if (input.runtimeType !== undefined) patch.runtimeType = input.runtimeType;
+    if (input.installCommand !== undefined) patch.installCommand = blankToNull(input.installCommand);
+    if (input.buildCommand !== undefined) patch.buildCommand = blankToNull(input.buildCommand);
+    if (input.startCommand !== undefined) patch.startCommand = input.startCommand.trim();
+    if (input.environmentVariables !== undefined) {
+      patch.environmentVariables = encryptJson(
+        mergeMaskedEnvironment(this.safeEnvironment(existing), input.environmentVariables),
+      );
+    }
+    if (input.port !== undefined) patch.port = normalizePort(input.port);
+    if (input.restartPolicy !== undefined) patch.restartPolicy = input.restartPolicy;
+    if (input.maxRestarts !== undefined) patch.maxRestarts = clamp(input.maxRestarts, 0, 100);
+    if (input.restartDelayMs !== undefined)
+      patch.restartDelayMs = clamp(input.restartDelayMs, 0, 300_000);
+    if (input.stopTimeoutMs !== undefined)
+      patch.stopTimeoutMs = clamp(input.stopTimeoutMs, 500, 120_000);
+    if (input.installOnDeploy !== undefined) patch.installOnDeploy = input.installOnDeploy;
+    const row = await updateProjectRow(id, patch);
+    if (!row) throw new AppError('Project not found', { statusCode: 404, code: 'not_found' });
+    return this.toDto(row);
+  }
+
+  async start(id: string): Promise<ProjectDto> {
+    await this.processes.start(id);
+    return this.get(id);
+  }
+
+  async stop(id: string): Promise<ProjectDto> {
+    await this.processes.stop(id);
+    return this.get(id);
+  }
+
+  async restart(id: string): Promise<ProjectDto> {
+    await this.processes.restart(id);
+    return this.get(id);
+  }
+
+  async deleteProcess(id: string): Promise<ProjectDto> {
+    await this.processes.killProcess(id);
+    return this.get(id);
+  }
+
+  async deleteProject(
+    id: string,
+    options: { deleteDirectory: boolean; confirmName?: string },
+  ): Promise<void> {
+    await actionQueue.run(async () => {
+      const project = await this.getRow(id);
+      if (options.deleteDirectory && options.confirmName !== project.name) {
+        throw new ValidationError(
+          'To delete the installation directory, type the exact project name as confirmation.',
+        );
+      }
+
+      await this.processes.stop(id).catch(async (error: unknown) => {
+        const runtime = this.processes.getRuntime(id);
+        if (runtime.status === 'running' || runtime.status === 'starting') throw error;
+        logger.warn({ err: error, projectId: id }, 'process already stopped during project deletion');
+      });
+      await setDesiredState(id, 'stopped');
+
+      if (options.deleteDirectory) {
+        const directory = await validateProjectDirectory(project.installDirectory);
+        const info = await lstat(directory).catch(() => null);
+        if (info) {
+          if (info.isSymbolicLink()) {
+            throw new AppError('Refusing to recursively delete a symlinked installation directory', {
+              statusCode: 409,
+              code: 'directory_is_symlink',
+            });
+          }
+          await rm(directory, { recursive: true, force: false });
+          logger.warn({ projectId: id, directory }, 'deleted project installation directory');
+        }
+      }
+
+      await deleteProjectRow(id);
+      await this.logs.removeProjectLogs(id);
+      this.logs.removeProject(id);
+      logger.info({ projectId: id, name: project.name }, 'project removed');
+    });
+  }
+
+  toDto(row: ProjectRow): ProjectDto {
+    const runtime = this.processes.getRuntime(row.id);
+    return {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      repositoryUrl: row.repositoryUrl,
+      branch: row.branch,
+      installDirectory: row.installDirectory,
+      runtimeType: row.runtimeType,
+      installCommand: row.installCommand,
+      buildCommand: row.buildCommand,
+      startCommand: row.startCommand,
+      environmentVariables: this.maskedEnvironment(row),
+      port: row.port,
+      desiredState: row.desiredState,
+      restartPolicy: row.restartPolicy,
+      maxRestarts: row.maxRestarts,
+      restartDelayMs: row.restartDelayMs,
+      stopTimeoutMs: row.stopTimeoutMs,
+      installOnDeploy: row.installOnDeploy,
+      lastCommitHash: row.lastCommitHash,
+      lastCommitMessage: row.lastCommitMessage,
+      lastDeployedAt: row.lastDeployedAt ? row.lastDeployedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      runtime,
+    };
+  }
+
+  private safeEnvironment(row: ProjectRow): Record<string, string> {
+    try {
+      return decryptJson(row.environmentVariables);
+    } catch (error) {
+      logger.error({ err: error, projectId: row.id }, 'could not decrypt project environment');
+      return {};
+    }
+  }
+
+  private maskedEnvironment(row: ProjectRow): Record<string, string> {
+    return Object.fromEntries(
+      Object.keys(this.safeEnvironment(row)).map((key) => [key, '••••••••']),
+    );
+  }
+}
+
+function validateName(input: string): string {
+  const name = input.trim();
+  if (name.length < 2 || name.length > 80) {
+    throw new ValidationError('Project name must be between 2 and 80 characters');
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/.test(name)) {
+    throw new ValidationError(
+      'Project name may contain letters, numbers, spaces, dots, underscores and hyphens',
+    );
+  }
+  return name;
+}
+
+async function uniqueSlug(name: string): Promise<string> {
+  const base =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 120) || `project-${newId().slice(0, 8)}`;
+  let slug = base;
+  let counter = 2;
+  while (true) {
+    const existing = await findProjectBySlug(slug);
+    if (!existing) return slug;
+    slug = `${base}-${counter}`;
+    counter += 1;
+  }
+}
+
+function blankToNull(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, Math.trunc(value)));
+}

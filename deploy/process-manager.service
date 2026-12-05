@@ -1,0 +1,29 @@
+[Unit]
+Description=Process-manager application and process manager
+Documentation=file://%h/process-manager/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/process-manager
+EnvironmentFile=-%h/process-manager/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node %h/process-manager/apps/server/dist/index.js
+
+# Applications are detached children and are adopted by the next daemon start.
+# KillMode=process ensures a manager restart does not take every application down
+# with it. Process-manager itself applies the configured stop policy and timeouts.
+KillMode=process
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=90
+
+# Applications run under this user, so hardening must not block builds in the
+# project root or HOME. These limits are safe for typical Node/Python builds.
+NoNewPrivileges=true
+LimitNOFILE=65535
+UMask=0077
+
+[Install]
+WantedBy=default.target

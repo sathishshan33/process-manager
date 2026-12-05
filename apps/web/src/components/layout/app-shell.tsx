@@ -1,0 +1,256 @@
+import * as React from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Activity,
+  Boxes,
+  ChevronRight,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Rocket,
+  ScrollText,
+  Settings2,
+  X,
+} from 'lucide-react';
+import { Brand } from '@/components/brand';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/hooks/use-auth';
+import { useOverview } from '@/hooks/use-queries';
+import { useRealtime } from '@/hooks/use-realtime';
+import { cn, formatUptime } from '@/lib/utils';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/projects', label: 'Projects', icon: Boxes, end: false },
+  { to: '/deployments', label: 'Deployments', icon: Rocket, end: false },
+  { to: '/logs', label: 'Logs', icon: ScrollText, end: false },
+  { to: '/settings', label: 'Settings', icon: Settings2, end: false },
+] as const;
+
+const TITLES: Array<{ match: RegExp; label: string }> = [
+  { match: /^\/projects\/[^/]+/, label: 'Project' },
+  { match: /^\/projects/, label: 'Projects' },
+  { match: /^\/deployments/, label: 'Deployments' },
+  { match: /^\/logs/, label: 'Logs' },
+  { match: /^\/settings/, label: 'Settings' },
+  { match: /^\/$/, label: 'Overview' },
+];
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const { user, logout } = useAuth();
+  const overview = useOverview();
+  const { connectionState } = useRealtime();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  const running = overview.data?.stats.runningProjects ?? 0;
+  const total = overview.data?.stats.totalProjects ?? 0;
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-[62px] items-center justify-between border-b border-line/70 px-5">
+        <Brand />
+        <span className="rounded border border-line bg-white/[0.025] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-subtle">
+          v0.1
+        </span>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-3 py-5">
+        <div className="mb-2 px-2 font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle/80">
+          Workspace
+        </div>
+        <nav className="space-y-0.5">
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cn(
+                  'group flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] font-medium transition-colors',
+                  isActive
+                    ? 'bg-white/[0.055] text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]'
+                    : 'text-subtle hover:bg-white/[0.03] hover:text-muted',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon
+                    className={cn(
+                      'h-[15px] w-[15px] transition-colors',
+                      isActive ? 'text-accent' : 'text-subtle group-hover:text-muted',
+                    )}
+                    strokeWidth={1.8}
+                  />
+                  <span className="flex-1">{item.label}</span>
+                  {isActive ? <span className="h-1 w-1 rounded-full bg-accent/80" /> : null}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="mt-7 mb-2 px-2 font-mono text-[9.5px] uppercase tracking-[0.16em] text-subtle/80">
+          Runtime
+        </div>
+        <div className="rounded-lg border border-line bg-[#0a0c0f] p-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  'relative flex h-1.5 w-1.5',
+                  connectionState === 'online' ? 'text-success' : 'text-warning',
+                )}
+              >
+                {connectionState === 'online' ? (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-50" />
+                ) : null}
+                <span
+                  className={cn(
+                    'relative inline-flex h-1.5 w-1.5 rounded-full',
+                    connectionState === 'online' ? 'bg-success' : 'bg-warning',
+                  )}
+                />
+              </span>
+              <span className="text-[11px] font-medium text-muted">
+                {connectionState === 'online'
+                  ? 'Daemon online'
+                  : connectionState === 'connecting'
+                    ? 'Connecting…'
+                    : 'Reconnecting…'}
+              </span>
+            </div>
+            <Activity className="h-3 w-3 text-subtle" />
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="stat-value text-lg font-semibold text-ink">{running}</span>
+            <span className="text-[10.5px] text-subtle">of {total} running</span>
+          </div>
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.05]">
+            <div
+              className="h-full rounded-full bg-accent/80 transition-all duration-500"
+              style={{ width: total > 0 ? `${(running / total) * 100}%` : '0%' }}
+            />
+          </div>
+          {overview.data ? (
+            <div className="mt-2.5 flex items-center justify-between border-t border-line/70 pt-2 font-mono text-[9.5px] text-subtle">
+              <span>UP {formatUptime(overview.data.stats.daemonUptimeSeconds)}</span>
+              <span>PID {overview.data.daemon.pid}</span>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="border-t border-line/70 p-3">
+        <div className="flex items-center gap-2.5 rounded-md px-1 py-1">
+          <div className="flex h-7 w-7 items-center justify-center rounded-full border border-line-strong bg-elevated text-[10px] font-semibold uppercase text-muted">
+            {user?.username.slice(0, 2) ?? 'AD'}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[11.5px] font-medium text-ink">
+              {user?.username ?? 'admin'}
+            </div>
+            <div className="text-[9.5px] text-subtle">Local operator</div>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => void handleLogout()}
+            aria-label="Sign out"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell() {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const location = useLocation();
+  const { connectionState } = useRealtime();
+  const overview = useOverview();
+
+  React.useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  const title = TITLES.find((entry) => entry.match.test(location.pathname))?.label ?? 'Process-manager';
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[236px] border-r border-line/80 bg-[#07080a] lg:block">
+        <SidebarContent />
+      </aside>
+
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            className="absolute inset-0 bg-black/70 backdrop-blur-[2px]"
+            aria-label="Close navigation"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="absolute inset-y-0 left-0 w-[270px] border-r border-line bg-[#07080a] shadow-2xl animate-rise">
+            <button
+              onClick={() => setMobileOpen(false)}
+              className="absolute right-3 top-4 z-10 rounded-md p-1.5 text-subtle hover:bg-white/5 hover:text-ink"
+              aria-label="Close navigation"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <SidebarContent onNavigate={() => setMobileOpen(false)} />
+          </aside>
+        </div>
+      ) : null}
+
+      <div className="lg:pl-[236px]">
+        <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between border-b border-line/80 bg-canvas/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="lg:hidden"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </Button>
+            <div className="flex items-center gap-1.5 text-[11px] text-subtle">
+              <span className="hidden sm:inline">Process-manager</span>
+              <ChevronRight className="hidden h-3 w-3 sm:inline" />
+              <span className="text-muted">{title}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="hidden items-center gap-1.5 rounded-full border border-line bg-white/[0.02] px-2.5 py-1 sm:flex">
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  connectionState === 'online' ? 'bg-success' : 'bg-warning',
+                )}
+              />
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-subtle">
+                {connectionState === 'online' ? 'Live' : 'Sync'}
+              </span>
+            </div>
+            <div className="hidden h-4 w-px bg-line sm:block" />
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-subtle">
+              {overview.data?.system.platform.split(' ')[0] ?? 'Linux'} · local
+            </span>
+          </div>
+        </header>
+
+        <main className="mx-auto min-h-[calc(100vh-52px)] w-full max-w-[1560px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

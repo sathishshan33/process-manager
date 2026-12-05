@@ -1,0 +1,458 @@
+# Process-manager HTTP & WebSocket API
+
+Base URL: `http://127.0.0.1:8787`
+
+All `/api/*` responses are JSON except the log download endpoint. Protected routes require the
+`process-manager_session` cookie created by `POST /api/auth/login`. Mutating requests with a cross-host
+`Origin` header are rejected with `403`.
+
+Errors use one shape:
+
+```json
+{
+  "error": {
+    "code": "git_dirty_worktree",
+    "message": "The working tree has local changes. …",
+    "details": { "files": [" M server.js"] }
+  }
+}
+```
+
+Common status codes: `400` validation, `401` no/expired session, `403` cross-origin,
+`404` not found, `409` conflict/dirty tree/identity issue, `429` login rate limit,
+`500` internal/deployment failure.
+
+---
+
+## Authentication
+
+### `POST /api/auth/login`
+
+Rate limited to 8 attempts/minute/IP.
+
+```json
+{ "username": "admin", "password": "your-password" }
+```
+
+Sets an httpOnly, SameSite=Strict, signed session cookie. Returns:
+
+```json
+{ "user": { "username": "admin" } }
+```
+
+### `GET /api/auth/me`
+
+Requires auth. Returns the current operator.
+
+### `POST /api/auth/logout`
+
+Deletes the server-side session and clears the cookie.
+
+Example:
+
+```bash
+curl -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"…"}' \
+  http://127.0.0.1:8787/api/auth/login
+
+curl -b cookies.txt http://127.0.0.1:8787/api/overview
+```
+
+---
+
+## Overview and daemon
+
+### `GET /api/health`
+
+Public liveness probe.
+
+```json
+{ "status": "ok", "name": "Process-manager", "version": "0.1.0", "uptimeSeconds": 42 }
+```
+
+### `GET /api/overview`
+
+Returns `OverviewResponse`:
+
+```json
+{
+  "stats": {
+    "totalProjects": 3,
+    "runningProjects": 2,
+    "stoppedProjects": 1,
+    "crashedProjects": 0,
+    "totalCpuPercent": 4.2,
+    "totalMemoryBytes": 148832256,
+    "memoryPercent": 33.1,
+    "systemUptimeSeconds": 235123,
+    "daemonUptimeSeconds": 621
+  },
+  "system": {
+    "cpuUsagePercent": 12.4,
+    "cpuCores": 8,
+    "memoryUsedBytes": 5210000000,
+    "memoryTotalBytes": 16700000000,
+    "memoryPercent": 31.2,
+    "loadAverage": [0.42, 0.31, 0.28],
+    "uptimeSeconds": 235123,
+    "platform": "Linux 6.12.1-arch1-1",
+    "arch": "x64",
+    "nodeVersion": "v22.12.0"
+  },
+  "daemon": {
+    "status": "online",
+    "pid": 1234,
+    "version": "0.1.0",
+    "startedAt": "2026-01-01T00:00:00.000Z",
+    "uptimeSeconds": 621,
+    "shutdownMode": "preserve",
+    "host": "127.0.0.1",
+    "port": 8787
+  },
+  "projects": [Project],
+  "recentDeployments": [Deployment]
+}
+```
+
+### `GET /api/daemon`
+
+Returns the daemon object shown above.
+
+---
+
+## Projects
+
+### `GET /api/projects`
+
+Returns an array of `Project` objects.
+
+```json
+{
+  "id": "uuid",
+  "name": "My API",
+  "slug": "my-api",
+  "repositoryUrl": "https://github.com/user/my-api.git",
+  "branch": "main",
+  "installDirectory": "/home/user/Server/my-api",
+  "runtimeType": "node",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
+  "startCommand": "npm start",
+  "environmentVariables": { "API_KEY": "••••••••" },
+  "port": 3000,
+  "desiredState": "running",
+  "restartPolicy": "on-failure",
+  "maxRestarts": 5,
+  "restartDelayMs": 2000,
+  "stopTimeoutMs": 10000,
+  "installOnDeploy": true,
+  "lastCommitHash": "abc123…",
+  "lastCommitMessage": "feat: …",
+  "lastDeployedAt": "2026-01-01T00:00:00.000Z",
+  "createdAt": "…",
+  "updatedAt": "…",
+  "runtime": {
+    "status": "running",
+    "pid": 4321,
+    "sessionId": "uuid",
+    "startedAt": "…",
+    "uptimeSeconds": 300,
+    "cpuPercent": 1.4,
+    "memoryBytes": 45000000,
+    "processCount": 1,
+    "restartCount": 0,
+    "lastExitCode": null,
+    "lastExitSignal": null,
+    "autoRestartScheduled": false
+  }
+}
+```
+
+Environment values are **always masked**. Submit `••••••••` for an existing key to preserve its
+stored value.
+
+### `POST /api/projects`
+
+```json
+{
+  "name": "My API",
+  "repositoryUrl": "https://github.com/user/my-api.git",
+  "branch": "main",
+  "installDirectory": "$HOME/Server/my-api",
+  "runtimeType": "node",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
+  "startCommand": "npm start",
+  "environmentVariables": { "PORT": "3000" },
+  "port": 3000,
+  "restartPolicy": "on-failure",
+  "maxRestarts": 5,
+  "restartDelayMs": 2000,
+  "stopTimeoutMs": 10000,
+  "installOnDeploy": true
+}
+```
+
+`runtimeType` is one of `node | python | bun | other`. The install directory must be inside
+`PROCESS_MANAGER_PROJECTS_ROOT`. Returns `201` with the project.
+
+### `GET /api/projects/:id`
+
+Returns one project. `404` if missing.
+
+### `PATCH /api/projects/:id`
+
+Any subset of the create fields. Environment values are merged with the existing encrypted secret
+map. Changing `installDirectory` while the app is running is rejected. Returns the project.
+
+### `DELETE /api/projects/:id`
+
+Request body:
+
+```json
+{ "deleteDirectory": false, "confirmName": "My API" }
+```
+
+`confirmName` must exactly equal the project name when `deleteDirectory` is true. Process-manager stops the
+application, validates the directory is still inside the projects root, and only then removes files.
+Returns `{ "ok": true }`.
+
+---
+
+## Lifecycle actions
+
+| Method | Path | Result |
+| --- | --- | --- |
+| `POST` | `/api/projects/:id/start` | Start and persist `desired_state=running`. |
+| `POST` | `/api/projects/:id/stop` | SIGTERM→SIGKILL and persist `desired_state=stopped`. |
+| `POST` | `/api/projects/:id/restart` | Stop then start, preserving desired running. |
+| `DELETE` | `/api/projects/:id/process` | Stop the process; keep project, repo, and logs. |
+
+All return the updated `Project`.
+
+Startup returns after the process has survived a short startup grace period. If the process exits
+immediately, the request fails. If the process later crashes, the UI shows `crashed` and the restart
+policy is applied independently.
+
+---
+
+## Deployments
+
+### `POST /api/projects/:id/deploy`
+
+```json
+{
+  "force": false,
+  "installDependencies": true,
+  "commitHash": "optional-7-to-40-char-hex"
+}
+```
+
+All fields optional. The request is synchronous and returns the final `Deployment`. Progress is
+streamed over WebSocket as the deployment runs. If the working tree is dirty and `force` is false,
+the endpoint returns `409 git_dirty_worktree`. Setting `commitHash` checks out that commit in
+detached HEAD mode for a rollback deploy.
+
+### `GET /api/projects/:id/deployments`
+
+Returns the 50 most recent deployment summaries for the project.
+
+### `GET /api/projects/:id/deployments/:deploymentId`
+
+Returns the deployment with `logs` (text).
+
+### `GET /api/deployments`
+
+Returns up to 100 recent deployments across projects, with `projectName`.
+
+### `GET /api/deployments/:id`
+
+Returns one deployment with logs.
+
+Deployment fields:
+
+```json
+{
+  "id": "uuid",
+  "projectId": "uuid",
+  "projectName": "My API",
+  "commitHash": "abc123…",
+  "commitMessage": "Initial commit",
+  "branch": "main",
+  "status": "success",
+  "trigger": "manual",
+  "error": null,
+  "startedAt": "…",
+  "completedAt": "…",
+  "durationMs": 1390
+}
+```
+
+`status`: `queued | running | success | failed | cancelled`. `trigger`: `manual | auto | rollback`.
+
+---
+
+## Logs
+
+### `GET /api/projects/:id/logs`
+
+Query params:
+
+- `limit` — 1–2000, default 500.
+- `beforeId` — return logs with id lower than this (older page).
+- `types` — comma list of `stdout,stderr,system`.
+- `search` — substring search, max 200 chars.
+
+Response:
+
+```json
+{
+  "logs": [
+    {
+      "id": 123,
+      "projectId": "uuid",
+      "sessionId": "uuid",
+      "type": "stdout",
+      "message": "listening on 3000",
+      "timestamp": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "nextCursor": "120"
+}
+```
+
+`nextCursor` is the oldest id in this page when more records exist. Pass it as `beforeId` to load
+older lines.
+
+### `GET /api/projects/:id/logs/download?types=stdout,stderr`
+
+Downloads a `text/plain` attachment built from the latest 20,000 stored lines.
+
+### `GET /api/logs`
+
+Cross-project recent logs. Query: `limit`, `beforeId`, `projectId`, `types`, `search`. Each log also
+has `projectName` when the project still exists.
+
+Log files are stored at:
+
+```text
+$PROCESS_MANAGER_DATA_DIR/logs/<project-id>/<session-uuid>.{stdout,stderr,system}.log
+```
+
+Rotated copies use `.1`, `.2`, etc. Rotation is copy-truncate so child file descriptors remain valid.
+
+---
+
+## Monitoring
+
+### `GET /api/projects/:id/metrics?hours=6`
+
+```json
+{
+  "current": { /* ProjectRuntime */ },
+  "samples": [
+    {
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "cpuPercent": 1.2,
+      "memoryBytes": 48000000,
+      "processCount": 2
+    }
+  ]
+}
+```
+
+`hours` is 1–2160. Samples are persisted approximately every 16 seconds.
+
+### `GET /api/projects/:id/sessions?limit=30`
+
+Returns recent process sessions (PID, status, start/stop, exit code/signal, session UUID, command).
+Useful for restart history.
+
+---
+
+## Git inspection
+
+### `GET /api/projects/:id/git/status`
+
+```json
+{
+  "isRepo": true,
+  "branch": "main",
+  "commitHash": "abc123…",
+  "commitMessage": "Initial commit",
+  "ahead": 0,
+  "behind": 1,
+  "dirty": false,
+  "files": []
+}
+```
+
+### `GET /api/projects/:id/git/branches`
+
+Returns `[{ "name": "main", "current": true, "remote": false }]`.
+
+---
+
+## Settings
+
+### `GET /api/settings`
+
+```json
+{
+  "logRetentionDays": 14,
+  "logMaxFileBytes": 10485760,
+  "logMaxFiles": 5,
+  "metricsRetentionHours": 72,
+  "autoRestartEnabled": true,
+  "defaultStopTimeoutMs": 10000
+}
+```
+
+### `PATCH /api/settings`
+
+Any subset. Values are validated and persisted in MySQL. When auto-restart is disabled, existing
+crash timers already scheduled may still run once; the setting is checked when scheduling.
+
+---
+
+## WebSocket
+
+### `GET /api/ws`
+
+Requires the session cookie. Cross-host `Origin` is rejected and unauthenticated sockets close with
+code `1008`.
+
+Client messages:
+
+```json
+{ "type": "subscribe_logs", "projectId": "uuid" }
+{ "type": "unsubscribe_logs", "projectId": "uuid" }
+{ "type": "ping" }
+```
+
+Server messages:
+
+| Type | Payload |
+| --- | --- |
+| `hello` | `DaemonInfo` |
+| `overview` | Full `OverviewResponse`, sent every ~2 seconds |
+| `project` | Single updated `Project` |
+| `project_removed` | `{ "projectId": "uuid" }` |
+| `log` | A live `LogEntry` (requires subscription) |
+| `deployment` | Updated `Deployment` |
+| `deployment_log` | `{ projectId, deploymentId, stream, message, timestamp }` (requires subscription) |
+| `notification` | `{ level, message }` |
+| `pong` | heartbeat response |
+
+The dashboard subscribes to a project once for both application log and deployment log streams.
+
+---
+
+## Data conventions
+
+- Timestamps are ISO-8601 UTC strings in JSON.
+- Project files and commands are validated server-side.
+- Environment variable values are masked in every API response.
+- Secret values are redacted from stdout/stderr, system logs, deployment logs, and HTTP errors.
+- Deleting a project cascades process sessions, deployments, logs, and resource samples in MySQL.
+  The installation directory is deleted only with explicit typed confirmation.

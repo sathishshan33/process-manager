@@ -1,0 +1,148 @@
+import type {
+  DeploymentDto,
+  DeployRequest,
+  GitBranch,
+  GitStatus,
+  LogsResponse,
+  ManagerSettings,
+  OverviewResponse,
+  ProjectCreateInput,
+  ProjectDto,
+  ProjectMetricsResponse,
+  ProjectUpdateInput,
+  ProcessSessionDto,
+  DaemonInfo,
+} from '@process-manager/shared';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(
+    message: string,
+    options: { status?: number; code?: string; details?: unknown } = {},
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = options.status ?? 500;
+    this.code = options.code ?? 'internal_error';
+    this.details = options.details;
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    credentials: 'same-origin',
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
+  });
+
+  if (response.status === 204) return undefined as T;
+  const contentType = response.headers.get('content-type') ?? '';
+  const isJson = contentType.includes('application/json');
+  const body = isJson ? await response.json().catch(() => null) : await response.text();
+
+  if (!response.ok) {
+    const error =
+      body && typeof body === 'object' && 'error' in body
+        ? (body as { error: { message?: string; code?: string; details?: unknown } }).error
+        : null;
+    throw new ApiError(error?.message || `Request failed (${response.status})`, {
+      status: response.status,
+      code: error?.code,
+      details: error?.details,
+    });
+  }
+  return body as T;
+}
+
+function jsonBody(value: unknown): string {
+  return JSON.stringify(value);
+}
+
+export const api = {
+  auth: {
+    me: () => request<{ user: { username: string } }>('/api/auth/me'),
+    login: (username: string, password: string) =>
+      request<{ user: { username: string } }>('/api/auth/login', {
+        method: 'POST',
+        body: jsonBody({ username, password }),
+      }),
+    logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  },
+  overview: () => request<OverviewResponse>('/api/overview'),
+  daemon: () => request<DaemonInfo>('/api/daemon'),
+  projects: {
+    list: () => request<ProjectDto[]>('/api/projects'),
+    get: (id: string) => request<ProjectDto>(`/api/projects/${id}`),
+    create: (input: ProjectCreateInput) =>
+      request<ProjectDto>('/api/projects', { method: 'POST', body: jsonBody(input) }),
+    update: (id: string, input: ProjectUpdateInput) =>
+      request<ProjectDto>(`/api/projects/${id}`, { method: 'PATCH', body: jsonBody(input) }),
+    remove: (id: string, deleteDirectory: boolean, confirmName?: string) =>
+      request<{ ok: boolean }>(`/api/projects/${id}`, {
+        method: 'DELETE',
+        body: jsonBody({ deleteDirectory, confirmName }),
+      }),
+    start: (id: string) =>
+      request<ProjectDto>(`/api/projects/${id}/start`, { method: 'POST' }),
+    stop: (id: string) => request<ProjectDto>(`/api/projects/${id}/stop`, { method: 'POST' }),
+    restart: (id: string) =>
+      request<ProjectDto>(`/api/projects/${id}/restart`, { method: 'POST' }),
+    deleteProcess: (id: string) =>
+      request<ProjectDto>(`/api/projects/${id}/process`, { method: 'DELETE' }),
+    deploy: (id: string, input: DeployRequest) =>
+      request<DeploymentDto>(`/api/projects/${id}/deploy`, {
+        method: 'POST',
+        body: jsonBody(input),
+      }),
+    deployments: (id: string) =>
+      request<DeploymentDto[]>(`/api/projects/${id}/deployments`),
+    deployment: (id: string, deploymentId: string) =>
+      request<DeploymentDto>(`/api/projects/${id}/deployments/${deploymentId}`),
+    logs: (id: string, params: Record<string, string | number | undefined> = {}) => {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== '') query.set(key, String(value));
+      }
+      const suffix = query.toString() ? `?${query.toString()}` : '';
+      return request<LogsResponse>(`/api/projects/${id}/logs${suffix}`);
+    },
+    logsDownloadUrl: (id: string, types?: string) =>
+      `/api/projects/${id}/logs/download${types ? `?types=${encodeURIComponent(types)}` : ''}`,
+    metrics: (id: string, hours = 6) =>
+      request<ProjectMetricsResponse>(`/api/projects/${id}/metrics?hours=${hours}`),
+    sessions: (id: string) => request<ProcessSessionDto[]>(`/api/projects/${id}/sessions`),
+    gitStatus: (id: string) => request<GitStatus>(`/api/projects/${id}/git/status`),
+    gitBranches: (id: string) => request<GitBranch[]>(`/api/projects/${id}/git/branches`),
+  },
+  deployments: {
+    list: () => request<DeploymentDto[]>('/api/deployments'),
+    get: (id: string) => request<DeploymentDto>(`/api/deployments/${id}`),
+  },
+  logs: {
+    recent: (params: Record<string, string | number | undefined> = {}) => {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== '') query.set(key, String(value));
+      }
+      const suffix = query.toString() ? `?${query.toString()}` : '';
+      return request<LogsResponse & { logs: Array<LogsResponse['logs'][number] & { projectName?: string | null }> }>(
+        `/api/logs${suffix}`,
+      );
+    },
+  },
+  settings: {
+    get: () => request<ManagerSettings>('/api/settings'),
+    update: (patch: Partial<ManagerSettings>) =>
+      request<ManagerSettings>('/api/settings', {
+        method: 'PATCH',
+        body: jsonBody(patch),
+      }),
+  },
+  health: () => request<{ status: string; name: string; version: string }>('/api/health'),
+};

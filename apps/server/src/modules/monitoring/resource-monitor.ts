@@ -1,0 +1,120 @@
+import type { ManagerSettings, SystemMetrics } from '@process-manager/shared';
+import { logger } from '../../lib/logger.js';
+import { LinuxProcessSampler, systemMetrics } from '../../lib/process-metrics.js';
+import { LogManager } from '../logs/log-manager.js';
+import { ProcessManager } from '../processes/process-manager.js';
+import { insertSamples } from './metrics.repository.js';
+import { deleteSamplesOlderThan } from './metrics.repository.js';
+
+const SAMPLE_INTERVAL_MS = 2_000;
+const PERSIST_EVERY_N_SAMPLES = 8; // ~16 seconds
+
+export class ResourceMonitor {
+  private readonly sampler = new LinuxProcessSampler();
+  private timer: NodeJS.Timeout | null = null;
+  private sampling = false;
+  private samplesSincePersist = 0;
+  private lastSystem: SystemMetrics;
+  private lastCleanup = 0;
+
+  constructor(
+    private readonly processes: ProcessManager,
+    private readonly logs: LogManager,
+    private settings: ManagerSettings,
+  ) {
+    this.lastSystem = systemMetrics();
+  }
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => {
+      void this.tick();
+    }, SAMPLE_INTERVAL_MS);
+    this.timer.unref();
+    void this.tick();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  updateSettings(settings: ManagerSettings): void {
+    this.settings = settings;
+    this.logs.updateSettings(settings);
+  }
+
+  getSystem(): SystemMetrics {
+    return this.lastSystem;
+  }
+
+  async sampleNow(): Promise<SystemMetrics> {
+    const roots = this.processes.getManagedRootPids();
+    const metrics = await this.sampler.sample(roots.map((entry) => entry.pid));
+    const byPid = new Map(roots.map((entry) => [entry.pid, entry.projectId]));
+    const persist: Array<{
+      projectId: string;
+      cpuPercent: number;
+      memoryBytes: number;
+      processCount: number;
+      sampledAt: Date;
+    }> = [];
+    const sampledAt = new Date();
+
+    for (const [pid, values] of metrics) {
+      const projectId = byPid.get(pid);
+      if (!projectId) continue;
+      this.processes.updateMetrics(projectId, values);
+      persist.push({
+        projectId,
+        cpuPercent: values.cpuPercent,
+        memoryBytes: values.memoryBytes,
+        processCount: values.processCount,
+        sampledAt,
+      });
+    }
+    for (const root of roots) {
+      if (!metrics.has(root.pid)) {
+        this.processes.updateMetrics(root.projectId, {
+          cpuPercent: 0,
+          memoryBytes: 0,
+          processCount: 0,
+        });
+      }
+    }
+
+    this.lastSystem = systemMetrics();
+    this.samplesSincePersist += 1;
+    if (this.samplesSincePersist >= PERSIST_EVERY_N_SAMPLES && persist.length > 0) {
+      this.samplesSincePersist = 0;
+      await insertSamples(persist).catch((error: unknown) =>
+        logger.warn({ err: error }, 'failed to persist resource samples'),
+      );
+    }
+    return this.lastSystem;
+  }
+
+  private async tick(): Promise<void> {
+    if (this.sampling) return;
+    this.sampling = true;
+    try {
+      await this.sampleNow();
+      if (Date.now() - this.lastCleanup > 60 * 60 * 1000) {
+        this.lastCleanup = Date.now();
+        const cutoff = new Date(
+          Date.now() - this.settings.metricsRetentionHours * 60 * 60 * 1000,
+        );
+        await deleteSamplesOlderThan(cutoff).catch((error: unknown) =>
+          logger.warn({ err: error }, 'failed to prune resource samples'),
+        );
+        await this.logs.cleanup(this.settings.logRetentionDays).catch((error: unknown) =>
+          logger.warn({ err: error }, 'failed to prune project logs'),
+        );
+      }
+    } catch (error) {
+      logger.warn({ err: error }, 'resource sample failed');
+    } finally {
+      this.sampling = false;
+    }
+  }
+}

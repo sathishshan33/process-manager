@@ -1,0 +1,185 @@
+# Architecture
+
+Process-manager is deliberately a **single-daemon supervisor**. There is one systemd user service. Projects do
+not get their own units and are not containers.
+
+```text
+process-manager.service (user systemd)
+└── Process-manager daemon
+    ├── Fastify API + auth
+    ├── WebSocket hub
+    ├── GitManager
+    ├── DeploymentManager
+    ├── ProcessManager
+    ├── LogManager
+    ├── ResourceMonitor
+    └── MySQL via Drizzle
+```
+
+## Module responsibilities
+
+| Module | Responsibility |
+| --- | --- |
+| `auth` | bcrypt login, MySQL session records, signed cookies, cleanup, route guard. |
+| `projects` | Validation, CRUD, encrypted environment maps, path policy, DTO assembly. |
+| `git` | Repository URL validation, clone/fetch/checkout/pull/status, argv-only execution. |
+| `deployments` | Serialized deployment pipeline, live logs, commit metadata, history. |
+| `processes` | Detached spawning, identity verification, stop/restart, adoption, auto-restart, sessions. |
+| `logs` | Disk file lifecycle, tailing, ANSI stripping, secret redaction, MySQL batches, rotation. |
+| `monitoring` | `/proc` process-tree CPU/RSS, host CPU/RAM, samples, overview composition. |
+| `realtime` | Authenticated WebSocket clients, per-project log subscriptions, overview broadcasts. |
+| `settings` | Runtime retention and supervisor defaults persisted in MySQL. |
+| `lib` | AES-GCM helpers, typed events, serial queue, command parser, process identity, path safety. |
+
+## Request and action serialization
+
+All lifecycle mutations pass through one `SerialQueue`. It is global so that two deploys cannot
+start or stop the same process at the same time, and it supports nested calls (a deployment can call
+`stop` and `start` while holding the queue) using `AsyncLocalStorage`.
+
+Read endpoints are not serialized and remain responsive while a build runs.
+
+## Process identity and safe signalling
+
+A PID is never considered proof of ownership. For every process Process-manager records:
+
+- PID.
+- Linux `/proc/<pid>/stat` **start time tick** (field 22).
+- Process group ID (the detached child is its own group leader).
+- Runtime session UUID (`PROCESS_MANAGER_SESSION_ID` in the child environment).
+- Project ID (`PROCESS_MANAGER_PROJECT_ID`).
+
+Before any signal, and before adoption after a daemon restart, Process-manager verifies all of them:
+
+1. `kill(pid, 0)` confirms liveness.
+2. `/proc/<pid>/stat` is parsed for state, start tick, and process group.
+3. Start tick must equal the stored tick (defends against PID reuse).
+4. The process group ID must still equal the PID.
+5. `/proc/<pid>/environ` must contain the expected session UUID, project ID, and
+   `PROCESS_MANAGER_MANAGED=1`.
+
+If any check fails, no signal is sent. The UI surfaces a `crashed`/lost state rather than pretending
+the process was stopped. If an unverifiable process is still alive during boot, Process-manager refuses to
+start a duplicate for that project.
+
+On Linux, signals go to the **process group** (`-pid`) so application subprocesses are included.
+On non-Linux dev machines Process-manager can manage processes it spawned through the direct child handle, but
+it does not adopt processes after a daemon restart.
+
+## Detached applications and adoption
+
+Applications are spawned with:
+
+- `detached: true` → own process group/session, not tied to the daemon's terminal.
+- `stdio: ['ignore', stdoutFd, stderrFd]` → append-only log files, not pipes.
+- identity variables in the environment.
+- `unref()` so the daemon can exit without waiting for applications.
+
+Because stdout/stderr are files rather than pipes, an application can keep writing after the daemon
+exits. Because it is in a separate process group, a daemon shutdown does not send it terminal
+signals.
+
+### Boot recovery
+
+1. Connect to MySQL and apply migrations.
+2. Load projects and all sessions marked `starting|running|stopping`.
+3. For each session, verify identity against `/proc`.
+4. If verified and the project `desired_state=running`, adopt it: restore the in-memory runtime,
+   start tailing the existing log files from the current end, and resume metric collection.
+5. If verified but `desired_state=stopped`, stop it with the safe signal path.
+6. Mark unverifiable dead sessions `lost`.
+7. For every desired-running project that was not adopted, start it.
+8. Start resource sampling and WebSocket broadcasting.
+
+Adopted processes have no direct child handle, so a lightweight poller verifies liveness every two
+seconds. If an adopted process exits, the session is marked lost and the auto-restart policy applies.
+
+### Shutdown modes
+
+- **`preserve`** (default): stop log tailers, flush MySQL, leave applications running, exit. The next
+  daemon adopts them with zero downtime. Requires `KillMode=process` in the unit file.
+- **`stop`**: graceful SIGTERM/SIGKILL for every managed app while keeping `desired_state=running`;
+  the next boot starts them again.
+
+The systemd unit intentionally does not use `KillMode=control-group`, which would kill all detached
+children as part of a service restart.
+
+## Deployment pipeline
+
+```text
+validate project and decrypt env
+  → create deployment record
+  → clone if needed / verify origin
+  → fetch
+  → refuse dirty tree unless force
+  → checkout branch or historical commit
+  → fast-forward pull
+  → install dependencies (optional per deploy)
+  → build
+  → stop current process
+  → set desired running and start new process
+  → persist commit hash/message/time and deployment logs
+```
+
+Any failure updates the deployment to `failed` and stores sanitized logs. If failure happens before
+the stop step, the old application keeps running. If it happens after stopping, the project remains
+in a truthful stopped/crashed state and can be redeployed.
+
+Deployment logs are broadcast live only to authenticated WebSocket clients subscribed to that
+project, streamed line-by-line, redacted, and capped at 2 MiB in MySQL.
+
+## Logs
+
+- `stdout`, `stderr`, and supervisor/system events are separate streams.
+- Disk paths: `$PROCESS_MANAGER_DATA_DIR/logs/<project>/<session>.<stream>.log`.
+- The manager tails files with incremental reads; partial lines are flushed after inactivity.
+- Lines are ANSI-stripped, environment-secret-redacted, and capped at 16 KiB.
+- Persistence to MySQL is batched, with a bounded queue.
+- Rotation is copy-truncate: copy the active file to `.1`, shift older archives, truncate the active
+  file. Child file descriptors are opened with append semantics, so writes continue at the start.
+- Indexed logs and disk files are pruned according to runtime settings.
+- **Clear display** in the UI only clears the browser buffer; it never deletes stored logs.
+
+## Resource metrics
+
+`ResourceMonitor` samples every two seconds:
+
+- Enumerates `/proc`, builds a parent/child tree, and sums descendant CPU ticks and RSS for each
+  managed PID.
+- CPU percentage is computed from tick deltas and wall-clock elapsed time.
+- Host CPU is computed from `os.cpus()` deltas; host memory from `os.totalmem/freemem`.
+- Persists samples roughly every 16 seconds to `resource_samples` for history charts.
+
+On non-Linux hosts, process-tree metrics intentionally report zero rather than fabricated values.
+
+## Database
+
+Seven tables (see `apps/server/src/db/schema.ts` and `apps/server/drizzle/`):
+
+- `projects` — desired state and configuration; environment variables are AES-GCM ciphertext.
+- `process_sessions` — durable PID identity and lifecycle history.
+- `deployments` — commit, status, logs, trigger, timing.
+- `project_logs` — indexed log lines with cascading project and nullable session FKs.
+- `auth_sessions` — hashed session tokens, expiry, last seen.
+- `settings` — runtime manager configuration as JSON.
+- `resource_samples` — CPU/RSS/process count history.
+
+Foreign keys cascade from projects. Project logs' session FK uses `ON DELETE SET NULL` so historical
+logs survive session cleanup. Indexes cover project/time access patterns, deployment history, session
+status, auth expiry, and resource history.
+
+## Security boundaries
+
+- The API binds to loopback by default.
+- Authentication is a single env-configured bcrypt credential; sessions are random 256-bit tokens
+  stored only as SHA-256 hashes.
+- Cookie is signed, httpOnly, SameSite=Strict, and Secure when configured.
+- Mutating requests and WebSockets check the Origin host.
+- Repository URL protocols are allowlisted; embedded HTTP credentials are rejected.
+- Commands are argv arrays. Shell metacharacters are rejected, so users cannot smuggle a shell.
+- Git child environments are allowlisted and never include the manager's secrets.
+- Application/spawn environments are allowlisted plus the project's own decrypted variables.
+- Installation directories are confined to `PROCESS_MANAGER_PROJECTS_ROOT`, symlink escapes are rejected,
+  and deletion requires typed confirmation.
+- Arbitrary authenticated operators can still define commands that run as their Unix user — this is
+  a personal single-user manager, not a sandbox for untrusted tenants.

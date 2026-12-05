@@ -1,0 +1,30 @@
+{
+  "name": "process-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Process-manager — a self-hosted Git deployment and process manager for one Linux box.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm run dev -w @process-manager/server",
+    "dev:web": "npm run dev -w @process-manager/web",
+    "build": "npm run build -w @process-manager/web && npm run build -w @process-manager/server",
+    "start": "node apps/server/dist/index.js",
+    "db:generate": "npm run db:generate -w @process-manager/server",
+    "db:migrate": "npm run db:migrate -w @process-manager/server",
+    "db:studio": "npm run db:studio -w @process-manager/server",
+    "hash-password": "npm run hash-password -w @process-manager/server",
+    "typecheck": "npm run typecheck -w @process-manager/server && npm run typecheck -w @process-manager/web",
+    "test": "npm run test -w @process-manager/server",
+    "check": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}

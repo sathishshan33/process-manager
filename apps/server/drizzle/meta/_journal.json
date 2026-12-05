@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1796478932586,
+      "tag": "0000_mixed_human_robot",
+      "breakpoints": true
+    }
+  ]
+}
