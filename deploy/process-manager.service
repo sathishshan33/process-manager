@@ -1,15 +1,17 @@
 [Unit]
 Description=Process-manager — self-hosted application supervisor
-Documentation=file://%h/process-manager/README.md
+Documentation=file:///home/sathishshan/MyDisk/Server/process-manager/README.md
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/process-manager
-EnvironmentFile=-%h/process-manager/.env
+WorkingDirectory=/home/sathishshan/MyDisk/Server/process-manager
+EnvironmentFile=-/home/sathishshan/MyDisk/Server/process-manager/.env
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/node %h/process-manager/apps/server/dist/index.js
+Environment=HOME=/home/sathishshan
+Environment=PATH=/home/sathishshan/.nvm/versions/node/v26.13.1/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/sathishshan/.nvm/versions/node/v26.13.1/bin/node /home/sathishshan/MyDisk/Server/process-manager/apps/server/dist/index.js
 
 # Applications are detached children and are adopted by the next daemon start.
 # KillMode=process ensures a manager restart does not take every application down
