@@ -76,7 +76,7 @@ const envSchema = z.object({
   PROCESS_MANAGER_PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   PROCESS_MANAGER_DATABASE_URL: z
     .string()
-    .min(1, 'Set PROCESS_MANAGER_DATABASE_URL (mysql://user:pass@127.0.0.1:3306/process-manager)'),
+    .min(1, 'Set PROCESS_MANAGER_DATABASE_URL (mysql://user:pass@127.0.0.1:3306/process_manager)'),
   PROCESS_MANAGER_DATABASE_SSL: booleanString(false),
   PROCESS_MANAGER_ADMIN_USERNAME: z.string().min(1).default('admin'),
   PROCESS_MANAGER_ADMIN_PASSWORD_HASH: z

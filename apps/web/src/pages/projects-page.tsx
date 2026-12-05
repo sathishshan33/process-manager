@@ -136,7 +136,7 @@ export function ProjectsPage() {
             icon={filter === 'all' ? Boxes : TriangleAlert}
             title={
               list.length === 0
-                ? 'Your process-manager is empty'
+                ? 'No applications yet'
                 : filter === 'errors'
                   ? 'No crashed projects'
                   : 'No projects match this filter'

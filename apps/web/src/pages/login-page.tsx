@@ -61,7 +61,7 @@ export function LoginPage() {
             <h1 className="text-[38px] font-semibold leading-[1.05] tracking-[-0.045em] text-ink sm:text-[50px]">
               Every service.
               <br />
-              <span className="text-muted">One process-manager.</span>
+              <span className="text-muted">One manager.</span>
             </h1>
             <p className="mt-5 max-w-md text-[13px] leading-6 text-subtle">
               Clone, build, deploy and supervise every Git-based application on your box from one

@@ -3,7 +3,7 @@ import path from 'node:path';
 // Stable, non-production values so unit tests can import modules that depend on
 // config without a developer .env file. No database connection is made.
 process.env.NODE_ENV ??= 'test';
-process.env.PROCESS_MANAGER_DATABASE_URL ??= 'mysql://test:test@127.0.0.1:3306/process-manager_test';
+process.env.PROCESS_MANAGER_DATABASE_URL ??= 'mysql://test:test@127.0.0.1:3306/process_manager_test';
 process.env.PROCESS_MANAGER_ADMIN_USERNAME ??= 'admin';
 process.env.PROCESS_MANAGER_ADMIN_PASSWORD_HASH ??=
   '$2b$12$n2ZPdMkiRPuSUXrx.LpJqugRd3MV1m7nw5MFBMjcvTPZmAoEglJym';

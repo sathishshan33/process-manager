@@ -2,7 +2,7 @@
   "name": "process-manager",
   "version": "0.1.0",
   "private": true,
-  "description": "Process-manager — a self-hosted Git deployment and process manager for one Linux box.",
+  "description": "Process-manager — Git deployment, process supervision, live logs, and recovery for one Linux box.",
   "workspaces": [
     "apps/*",
     "packages/*"

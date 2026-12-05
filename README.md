@@ -1,6 +1,6 @@
 # Process-manager
 
-**Every service. One process-manager.**
+**Every service. One manager.**
 
 Process-manager is a self-hosted application and process manager for a single Linux machine. It combines a
 Git-native deployment runner, a real process supervisor, live logs, and a dark dashboard — without
@@ -17,14 +17,6 @@ stops, and restores all of your applications as managed child processes.
 - **Detached-process adoption** so a daemon restart can reclaim applications that are still running.
 - **Loopback-first security** with a single bcrypt-hashed operator account, encrypted environment
   variables, and same-origin-only mutations.
-
----
-
-## Screenshots
-
-| Dashboard | Login |
-| --- | --- |
-| ![Process-manager overview](docs/screenshots/overview.png) | ![Process-manager login](docs/screenshots/login.png) |
 
 ---
 
@@ -146,9 +138,9 @@ sudo mariadb
 ```
 
 ```sql
-CREATE DATABASE process-manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'process-manager'@'127.0.0.1' IDENTIFIED BY 'replace-with-a-strong-db-password';
-GRANT ALL PRIVILEGES ON process-manager.* TO 'process-manager'@'127.0.0.1';
+CREATE DATABASE process_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'process_manager'@'127.0.0.1' IDENTIFIED BY 'replace-with-a-strong-db-password';
+GRANT ALL PRIVILEGES ON process_manager.* TO 'process_manager'@'127.0.0.1';
 FLUSH PRIVILEGES;
 EXIT;
 ```
@@ -170,7 +162,7 @@ Fill in at minimum:
 
 ```dotenv
 NODE_ENV=production
-PROCESS_MANAGER_DATABASE_URL=mysql://process-manager:replace-with-a-strong-db-password@127.0.0.1:3306/process-manager
+PROCESS_MANAGER_DATABASE_URL=mysql://process_manager:replace-with-a-strong-db-password@127.0.0.1:3306/process_manager
 PROCESS_MANAGER_ADMIN_USERNAME=admin
 PROCESS_MANAGER_ADMIN_PASSWORD_HASH=$2b$12$...from-npm-run-hash-password...
 PROCESS_MANAGER_SESSION_SECRET=...from-openssl...

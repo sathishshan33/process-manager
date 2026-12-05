@@ -1,5 +1,5 @@
 [Unit]
-Description=Process-manager application and process manager
+Description=Process-manager — self-hosted application supervisor
 Documentation=file://%h/process-manager/README.md
 After=network-online.target
 Wants=network-online.target
