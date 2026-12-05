@@ -72,7 +72,11 @@ export const api = {
         method: 'POST',
         body: jsonBody({ username, password }),
       }),
-    logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+    logout: () =>
+      request<{ ok: boolean }>('/api/auth/logout', {
+        method: 'POST',
+        body: jsonBody({}),
+      }),
   },
   overview: () => request<OverviewResponse>('/api/overview'),
   daemon: () => request<DaemonInfo>('/api/daemon'),
@@ -89,12 +93,25 @@ export const api = {
         body: jsonBody({ deleteDirectory, confirmName }),
       }),
     start: (id: string) =>
-      request<ProjectDto>(`/api/projects/${id}/start`, { method: 'POST' }),
-    stop: (id: string) => request<ProjectDto>(`/api/projects/${id}/stop`, { method: 'POST' }),
+      request<ProjectDto>(`/api/projects/${id}/start`, {
+        method: 'POST',
+        body: jsonBody({}),
+      }),
+    stop: (id: string) =>
+      request<ProjectDto>(`/api/projects/${id}/stop`, {
+        method: 'POST',
+        body: jsonBody({}),
+      }),
     restart: (id: string) =>
-      request<ProjectDto>(`/api/projects/${id}/restart`, { method: 'POST' }),
+      request<ProjectDto>(`/api/projects/${id}/restart`, {
+        method: 'POST',
+        body: jsonBody({}),
+      }),
     deleteProcess: (id: string) =>
-      request<ProjectDto>(`/api/projects/${id}/process`, { method: 'DELETE' }),
+      request<ProjectDto>(`/api/projects/${id}/process`, {
+        method: 'DELETE',
+        body: jsonBody({}),
+      }),
     deploy: (id: string, input: DeployRequest) =>
       request<DeploymentDto>(`/api/projects/${id}/deploy`, {
         method: 'POST',
