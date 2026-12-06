@@ -26,6 +26,7 @@ import { ResourceMonitor } from './modules/monitoring/resource-monitor.js';
 import { OverviewService } from './modules/monitoring/overview.service.js';
 import { RealtimeHub } from './modules/realtime/realtime-hub.js';
 import { registerOverviewRoutes } from './modules/monitoring/overview.routes.js';
+import { registerSystemRoutes } from './modules/monitoring/system.routes.js';
 import { registerProjectRoutes } from './modules/projects/projects.routes.js';
 import { registerDeploymentRoutes } from './modules/deployments/deployments.routes.js';
 import { registerLogRoutes } from './modules/logs/logs.routes.js';
@@ -172,6 +173,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
   await app.register(async (instance) => {
     await registerAuthRoutes(instance);
     await registerOverviewRoutes(instance, overviewService);
+    await registerSystemRoutes(instance);
     await registerProjectRoutes(instance);
     await registerDeploymentRoutes(instance);
     await registerLogRoutes(instance);

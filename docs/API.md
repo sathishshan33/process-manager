@@ -123,6 +123,13 @@ Returns `OverviewResponse`:
 
 Returns the daemon object shown above.
 
+### `GET /api/system`
+
+Requires auth and is rate limited to 120 requests/minute. Returns the live System Monitor payload:
+per-core CPU usage, CPU model and temperatures, memory statistics and RAM temperature sensors,
+connected disks with usage and drive temperatures, local time/timezone, uptime, load average, and
+DMI hardware identity.
+
 ---
 
 ## Projects

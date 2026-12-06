@@ -56,9 +56,20 @@ deployment pipeline.
 
 - Real project counts, running/stopped/crashed states, system CPU/RAM, system uptime, daemon
   status, per-project PID, CPU, memory, and last deployment.
-- A System card lists every connected disk and mounted filesystem with used, free, and total space.
 - Live updates over one authenticated WebSocket.
 - Quick start, stop, restart, deploy, logs, and settings actions.
+
+### System Monitor
+
+- Live 2-second view of overall and per-core CPU usage, CPU thermal sensors, total and per-core
+  count, CPU model, and current clock speed.
+- Memory usage, available, cached, buffers, swap, RAM thermal sensors, and installed capacity.
+- Every connected disk and mounted filesystem with model, device, mount point, filesystem, usage,
+  and drive temperature when exposed by Linux.
+- Server-local time and timezone, hostname, OS, kernel, uptime, load average, system model,
+  motherboard model, BIOS identity, architecture, and Node version.
+- Temperatures and hardware details come from Linux `hwmon`, thermal zones, DMI, `/proc`, and
+  `lsblk`; missing hardware sensors show as unavailable instead of fabricated values.
 
 ### Projects
 

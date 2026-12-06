@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statfsSync } from 'node:fs';
+import { readdirSync, readFileSync, statfsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
+import path from 'node:path';
 import type { DiskUsage } from '@server-manager/shared';
 import { isLinux } from './process-identity.js';
 
@@ -155,6 +156,8 @@ async function readAllProcesses(): Promise<Map<number, ProcNode>> {
 }
 
 let previousCpu = os.cpus().map((cpu) => ({ ...cpu.times }));
+let previousCoreCpu = os.cpus().map((cpu) => ({ ...cpu.times }));
+let previousCoreCpuAt = Date.now();
 
 export function systemCpuPercent(): number {
   const current = os.cpus().map((cpu) => ({ ...cpu.times }));
@@ -174,7 +177,53 @@ export function systemCpuPercent(): number {
   return Math.min(100, Math.max(0, Math.round((1 - idleDelta / totalDelta) * 1000) / 10));
 }
 
-function readMountUsage(mountpoint: string, fallbackBytes: number): Omit<DiskUsage, 'device' | 'label' | 'model' | 'mountpoint' | 'filesystem' | 'mounted'> {
+export function systemCpuCoreUsage(): { usagePercent: number; cores: number[] } {
+  const current = os.cpus().map((cpu) => ({ ...cpu.times }));
+  const now = Date.now();
+  const sampleWindow = now - previousCoreCpuAt;
+  previousCoreCpuAt = now;
+  const cores: number[] = [];
+  let totalIdle = 0;
+  let totalAll = 0;
+
+  for (let index = 0; index < current.length; index += 1) {
+    const nowTimes = current[index];
+    const before = previousCoreCpu[index];
+    if (!nowTimes || !before) {
+      cores.push(0);
+      continue;
+    }
+    const nowTotal = nowTimes.user + nowTimes.nice + nowTimes.sys + nowTimes.irq + nowTimes.idle;
+    const beforeTotal = before.user + before.nice + before.sys + before.irq + before.idle;
+    const idleDelta = nowTimes.idle - before.idle;
+    const totalDelta = nowTotal - beforeTotal;
+    totalIdle += idleDelta;
+    totalAll += totalDelta;
+    cores.push(
+      totalDelta > 0
+        ? Math.min(100, Math.max(0, Math.round((1 - idleDelta / totalDelta) * 1000) / 10))
+        : 0,
+    );
+  }
+
+  previousCoreCpu = current;
+  if (sampleWindow > 10_000) {
+    return { usagePercent: 0, cores: cores.map(() => 0) };
+  }
+  const usagePercent =
+    totalAll > 0
+      ? Math.min(100, Math.max(0, Math.round((1 - totalIdle / totalAll) * 1000) / 10))
+      : 0;
+  return { usagePercent, cores };
+}
+
+function readMountUsage(
+  mountpoint: string,
+  fallbackBytes: number,
+): Omit<
+  DiskUsage,
+  'device' | 'label' | 'model' | 'mountpoint' | 'filesystem' | 'mounted' | 'temperatureC'
+> {
   try {
     const stats = statfsSync(mountpoint);
     const totalBytes = Number(stats.blocks) * Number(stats.bsize);
@@ -205,6 +254,57 @@ function normalizeText(value: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
+function readTemperatureFile(file: string): number | null {
+  try {
+    const value = Number(readFileSync(file, 'utf8').trim());
+    return Number.isFinite(value) && value > 0 ? Math.round((value / 1000) * 10) / 10 : null;
+  } catch {
+    return null;
+  }
+}
+
+function readHwmonDirectory(directory: string): number | null {
+  try {
+    const entries = readdirSync(directory);
+    const values = entries
+      .filter((entry) => /^temp\d+_input$/.test(entry))
+      .map((entry) => readTemperatureFile(path.join(directory, entry)))
+      .filter((value): value is number => value !== null);
+    return values.length > 0 ? Math.max(...values) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readDiskTemperature(diskName: string): number | null {
+  if (!diskName) return null;
+  const controller = /^(nvme\d+)n\d+$/.exec(diskName)?.[1];
+  const roots = [
+    `/sys/class/block/${diskName}/device/hwmon`,
+    `/sys/class/block/${diskName}/device/device/hwmon`,
+    `/sys/class/block/${diskName}/device`,
+    controller ? `/sys/class/nvme/${controller}/device/hwmon` : null,
+    controller ? `/sys/class/block/${controller}/device/hwmon` : null,
+  ].filter((entry): entry is string => Boolean(entry));
+
+  for (const root of roots) {
+    try {
+      const entries = readdirSync(root);
+      if (entries.some((entry) => /^temp\d+_input$/.test(entry))) {
+        const direct = readHwmonDirectory(root);
+        if (direct !== null) return direct;
+      }
+      for (const entry of entries.filter((name) => /^hwmon\d+$/.test(name))) {
+        const value = readHwmonDirectory(path.join(root, entry));
+        if (value !== null) return value;
+      }
+    } catch {
+      // Try the next possible sysfs location.
+    }
+  }
+  return null;
+}
+
 function collectFromLsblk(): DiskUsage[] {
   const raw = execFileSync(
     'lsblk',
@@ -216,7 +316,7 @@ function collectFromLsblk(): DiskUsage[] {
   const disks: DiskUsage[] = [];
   const seenMounts = new Set<string>();
 
-  const walk = (device: LsblkDevice, disk: LsblkDevice) => {
+  const walk = (device: LsblkDevice, disk: LsblkDevice, temperatureC: number | null) => {
     const mountpoint = normalizeText(device.mountpoint);
     if (mountpoint && !seenMounts.has(mountpoint)) {
       seenMounts.add(mountpoint);
@@ -230,17 +330,19 @@ function collectFromLsblk(): DiskUsage[] {
         mountpoint,
         filesystem: normalizeText(device.fstype),
         mounted: true,
+        temperatureC,
         ...usage,
       });
     }
-    for (const child of device.children ?? []) walk(child, disk);
+    for (const child of device.children ?? []) walk(child, disk, temperatureC);
   };
 
   for (const disk of roots) {
     const name = disk.name ?? '';
     if (disk.type !== 'disk' || /^(loop|zram|ram|sr|fd)/.test(name)) continue;
     const before = disks.length;
-    walk(disk, disk);
+    const temperatureC = readDiskTemperature(name);
+    walk(disk, disk, temperatureC);
     if (disks.length === before) {
       disks.push({
         device: devicePath(name),
@@ -253,6 +355,7 @@ function collectFromLsblk(): DiskUsage[] {
         freeBytes: 0,
         usagePercent: 0,
         mounted: false,
+        temperatureC,
       });
     }
   }
@@ -297,6 +400,7 @@ function collectFromProcMounts(): DiskUsage[] {
       mountpoint,
       filesystem,
       mounted: true,
+      temperatureC: readDiskTemperature(name),
       ...usage,
     });
   }
@@ -308,7 +412,7 @@ function sortDisks(a: DiskUsage, b: DiskUsage): number {
   return (a.mountpoint ?? a.device).localeCompare(b.mountpoint ?? b.device);
 }
 
-function systemDisks(): DiskUsage[] {
+export function systemDisks(): DiskUsage[] {
   if (!isLinux) return [];
   if (Date.now() - diskCache.at < DISK_CACHE_MS) return diskCache.disks;
   let disks: DiskUsage[] = [];

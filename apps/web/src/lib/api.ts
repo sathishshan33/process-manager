@@ -18,6 +18,7 @@ import type {
   UptimeStatsDto,
   UptimeStatusResponse,
   UptimeTimelineResponse,
+  SystemDetails,
 } from '@server-manager/shared';
 
 export class ApiError extends Error {
@@ -168,6 +169,7 @@ export const api = {
       }),
   },
   health: () => request<{ status: string; name: string; version: string }>('/api/health'),
+  system: () => request<SystemDetails>('/api/system'),
   uptime: {
     status: () => request<UptimeStatusResponse>('/api/uptime/status'),
     stats: (from: string, to: string) => {

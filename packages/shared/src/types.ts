@@ -101,6 +101,66 @@ export interface DiskUsage {
   freeBytes: number;
   usagePercent: number;
   mounted: boolean;
+  temperatureC: number | null;
+}
+
+export interface TemperatureReading {
+  chip: string;
+  label: string;
+  celsius: number;
+}
+
+export interface CpuCoreUsage {
+  index: number;
+  usagePercent: number;
+}
+
+export interface CpuDetails {
+  model: string;
+  speedMhz: number;
+  usagePercent: number;
+  cores: CpuCoreUsage[];
+  temperatures: TemperatureReading[];
+}
+
+export interface MemoryDetails {
+  totalBytes: number;
+  usedBytes: number;
+  availableBytes: number;
+  freeBytes: number;
+  cachedBytes: number;
+  buffersBytes: number;
+  swapTotalBytes: number;
+  swapUsedBytes: number;
+  usagePercent: number;
+  temperatures: TemperatureReading[];
+}
+
+export interface SystemHardware {
+  hostname: string;
+  os: string;
+  kernel: string;
+  arch: string;
+  nodeVersion: string;
+  systemVendor: string | null;
+  systemModel: string | null;
+  boardVendor: string | null;
+  boardModel: string | null;
+  biosVendor: string | null;
+  biosVersion: string | null;
+  biosDate: string | null;
+}
+
+export interface SystemDetails {
+  sampledAt: string;
+  localTime: string;
+  timezone: string;
+  uptimeSeconds: number;
+  loadAverage: number[];
+  cpu: CpuDetails;
+  memory: MemoryDetails;
+  disks: DiskUsage[];
+  hardware: SystemHardware;
 }
 
 export interface SystemMetrics {

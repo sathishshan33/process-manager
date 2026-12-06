@@ -18,7 +18,7 @@ import {
   TriangleAlert,
   Zap,
 } from 'lucide-react';
-import type { DiskUsage, ProjectDto } from '@server-manager/shared';
+import type { ProjectDto } from '@server-manager/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { AddProjectDialog } from '@/components/projects/project-form';
 import { ProjectActions } from '@/components/projects/project-actions';
@@ -315,30 +315,6 @@ export function OverviewPage() {
                   value={`${projects.filter((project) => project.runtime.status === 'running').length} running`}
                 />
               </div>
-              <div className="border-t border-line/70 pt-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <HardDrive className="h-3 w-3 text-subtle" />
-                    <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-subtle">
-                      Disks
-                    </span>
-                  </div>
-                  <span className="font-mono text-[8.5px] text-subtle">
-                    {system.disks.length} {system.disks.length === 1 ? 'device' : 'devices'}
-                  </span>
-                </div>
-                <div className="mt-2.5 space-y-3">
-                  {system.disks.length > 0 ? (
-                    system.disks.map((disk) => (
-                      <DiskRow key={`${disk.device}-${disk.mountpoint ?? 'unmounted'}`} disk={disk} />
-                    ))
-                  ) : (
-                    <div className="rounded-md border border-line/60 bg-[#0a0c0f] px-2.5 py-2 text-[10px] text-subtle">
-                      No disk data available.
-                    </div>
-                  )}
-                </div>
-              </div>
               <div className="rounded-md border border-line/70 bg-[#0a0c0f] px-3 py-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -551,51 +527,6 @@ function MetricBar({
         />
       </div>
       <div className="mt-1 font-mono text-[9px] text-subtle">{detail}</div>
-    </div>
-  );
-}
-
-function DiskRow({ disk }: { disk: DiskUsage }) {
-  const usage = Math.min(100, Math.max(0, disk.usagePercent));
-  const barClass =
-    usage >= 90 ? 'bg-danger' : usage >= 75 ? 'bg-warning' : 'bg-accent';
-  return (
-    <div title={disk.device}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-[10.5px] font-medium text-muted">{disk.label}</div>
-          <div className="mt-0.5 truncate font-mono text-[8.5px] text-subtle">
-            {disk.mountpoint ?? 'not mounted'}
-            {disk.filesystem ? ` · ${disk.filesystem}` : ''}
-          </div>
-        </div>
-        <div className="shrink-0 text-right">
-          <div className="font-mono text-[9px] text-muted">
-            {disk.mounted
-              ? `${formatBytes(disk.usedBytes)} / ${formatBytes(disk.totalBytes)}`
-              : formatBytes(disk.totalBytes)}
-          </div>
-          <div
-            className={cn(
-              'mt-0.5 font-mono text-[8.5px]',
-              !disk.mounted
-                ? 'text-subtle'
-                : usage >= 90
-                  ? 'text-danger'
-                  : usage >= 75
-                    ? 'text-warning'
-                    : 'text-subtle',
-            )}
-          >
-            {disk.mounted ? `${disk.usagePercent.toFixed(1)}% used` : 'unmounted'}
-          </div>
-        </div>
-      </div>
-      {disk.mounted ? (
-        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.05]">
-          <div className={cn('h-full rounded-full', barClass)} style={{ width: `${usage}%` }} />
-        </div>
-      ) : null}
     </div>
   );
 }
