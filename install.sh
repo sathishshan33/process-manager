@@ -63,5 +63,10 @@ esac
 info "Restarting $SERVICE"
 systemctl --user restart "$SERVICE"
 
+# Reached only when every previous step succeeded; on any failure the script
+# exits earlier (set -e) and the backup is kept.
+info "Removing .env backup"
+rm -f "$ENV_BACKUP"
+
 info "Done."
 echo "Check the daemon with: systemctl --user status $SERVICE"
