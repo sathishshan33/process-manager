@@ -244,9 +244,7 @@ function ChartCard({
             <div className="grid h-full place-items-center text-center">
               <div>
                 <Activity className="mx-auto mb-2 h-4 w-4 text-subtle/50" />
-                <p className="text-[10.5px] text-subtle">
-                  Samples appear after the process has been running for ~16 seconds.
-                </p>
+                <p className="text-[10.5px] text-subtle">No samples yet.</p>
               </div>
             </div>
           ) : (

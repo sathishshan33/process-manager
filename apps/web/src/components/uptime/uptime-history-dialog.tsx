@@ -91,10 +91,7 @@ export function UptimeHistoryDialog({
             <ScrollText className="h-4 w-4 text-subtle" />
             Monitoring history
           </DialogTitle>
-          <DialogDescription>
-            Raw uptime checks from the last 365 days, loaded only while this dialog is open. Older
-            records are archived nightly.
-          </DialogDescription>
+          <DialogDescription>Raw uptime checks from the last 365 days.</DialogDescription>
         </DialogHeader>
 
         <div className="min-h-[260px]">

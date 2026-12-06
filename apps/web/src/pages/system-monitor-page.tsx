@@ -1,15 +1,12 @@
 import * as React from 'react';
 import {
-  Activity,
   CircuitBoard,
-  Clock3,
   Cpu,
   Gauge,
   HardDrive,
   Layers,
   MemoryStick,
   RefreshCw,
-  Server,
   Thermometer,
 } from 'lucide-react';
 import {
@@ -243,23 +240,17 @@ export function SystemMonitorPage() {
       <PageHeader
         eyebrow="Hardware"
         title="System Monitor"
-        description="Live CPU cores, memory, thermal sensors, disks, local time, and hardware identity."
+        description="CPU, memory, disks, thermals, local time, and hardware identity."
         actions={
-          <>
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-line px-2 py-1 font-mono text-[8.5px] uppercase tracking-[0.08em] text-subtle">
-              <span className="h-1 w-1 rounded-full bg-success animate-pulse-soft" />
-              2s live
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => void system.refetch()}
-              aria-label="Refresh system details"
-              title="Refresh system details"
-            >
-              <RefreshCw className={cn('h-3.5 w-3.5', system.isFetching && 'animate-spin')} />
-            </Button>
-          </>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void system.refetch()}
+            aria-label="Refresh system details"
+            title="Refresh system details"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', system.isFetching && 'animate-spin')} />
+          </Button>
         }
       />
 
@@ -561,20 +552,6 @@ export function SystemMonitorPage() {
             </Panel>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-panel/40 px-3 py-2.5 font-mono text-[9px] text-subtle">
-            <span className="inline-flex items-center gap-1.5">
-              <Server className="h-3 w-3" />
-              {data.hardware.hostname}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Clock3 className="h-3 w-3" />
-              Sample {new Date(data.sampledAt).toLocaleTimeString()} · {timeZone}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Activity className="h-3 w-3" />
-              Refreshes every 2 seconds
-            </span>
-          </div>
         </>
       )}
     </div>

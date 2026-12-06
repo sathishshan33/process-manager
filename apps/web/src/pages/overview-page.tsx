@@ -148,7 +148,7 @@ export function OverviewPage() {
       <PageHeader
         eyebrow="Control plane"
         title="Overview"
-        description="One daemon, every service. Live state from real processes on this machine."
+        description="Processes, deployments, and host health."
         actions={
           <>
             <Button
@@ -221,12 +221,7 @@ export function OverviewPage() {
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
         <Card className="overflow-hidden">
           <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-line/70 pb-3.5">
-            <div>
-              <CardTitle>Applications</CardTitle>
-              <p className="mt-0.5 text-[10.5px] text-subtle">
-                Process-tree CPU and RSS sampled every two seconds.
-              </p>
-            </div>
+            <CardTitle>Applications</CardTitle>
             <Button variant="outline" size="sm" asChild>
               <Link to="/projects">
                 All projects <ArrowUpRight className="h-3 w-3" />
@@ -285,10 +280,6 @@ export function OverviewPage() {
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
               <CardTitle>System</CardTitle>
-              <span className="flex items-center gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.08em] text-success/80">
-                <span className="h-1 w-1 rounded-full bg-success animate-pulse-soft" />
-                live
-              </span>
             </CardHeader>
             <CardContent className="space-y-4">
               <MetricBar

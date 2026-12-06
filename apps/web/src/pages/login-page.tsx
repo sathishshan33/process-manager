@@ -1,14 +1,6 @@
 import * as React from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  Boxes,
-  GitBranch,
-  KeyRound,
-  Radio,
-  ShieldCheck,
-  Terminal,
-} from 'lucide-react';
+import { ArrowRight, Boxes, KeyRound, ShieldCheck } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,49 +46,14 @@ export function LoginPage() {
           <Brand />
 
           <div className="max-w-lg py-14 lg:py-0">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-[5px] border border-line bg-white/[0.02] px-3 py-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-subtle">
-              <span className="h-1 w-1 rounded-full bg-success" />
-              Single daemon · zero Docker
-            </div>
             <h1 className="text-[38px] font-semibold leading-[1.05] tracking-[-0.045em] text-ink sm:text-[50px]">
               Every service.
               <br />
               <span className="text-muted">One manager.</span>
             </h1>
             <p className="mt-5 max-w-md text-[13px] leading-6 text-subtle">
-              Clone, build, deploy and supervise every Git-based application on your box from one
-              quiet, private dashboard. No per-app systemd units. No containers.
+              Sign in to manage projects and monitor this server.
             </p>
-
-            <div className="mt-9 grid max-w-md gap-3">
-              {[
-                {
-                  icon: GitBranch,
-                  title: 'Git-native deploys',
-                  copy: 'Pull, build, restart, record. Roll back to any commit.',
-                },
-                {
-                  icon: Terminal,
-                  title: 'Real process supervision',
-                  copy: 'PIDs, start times and sessions are verified before every signal.',
-                },
-                {
-                  icon: Radio,
-                  title: 'Live by default',
-                  copy: 'CPU, memory, output and deployment progress over WebSocket.',
-                },
-              ].map((feature) => (
-                <div key={feature.title} className="flex gap-3">
-                  <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-panel text-subtle">
-                    <feature.icon className="h-3.5 w-3.5" strokeWidth={1.7} />
-                  </div>
-                  <div>
-                    <div className="text-[11.5px] font-medium text-muted">{feature.title}</div>
-                    <div className="mt-0.5 text-[10.5px] leading-5 text-subtle/80">{feature.copy}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
 
           <div className="flex items-center gap-5 font-mono text-[9px] uppercase tracking-[0.1em] text-subtle/60">

@@ -96,10 +96,6 @@ export function LogsPage() {
                 );
               })}
             </div>
-            <div className="border-t border-line/70 px-3 py-2.5 font-mono text-[9px] text-subtle">
-              {projects.data.filter((project) => project.runtime.status === 'running').length} live
-              streams · select a project
-            </div>
           </aside>
 
           {selected ? (
