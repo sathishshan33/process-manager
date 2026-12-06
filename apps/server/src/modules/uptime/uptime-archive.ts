@@ -2,6 +2,7 @@ import { asc, inArray, lt } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { uptimeChecks, uptimeChecksArchive } from '../../db/schema.js';
 import { logger } from '../../lib/logger.js';
+import { cleanupDatabaseBackups } from '../settings/database-backup.js';
 
 export const UPTIME_RETENTION_DAYS = 365;
 const ARCHIVE_BATCH_SIZE = 2_000;
@@ -77,12 +78,25 @@ export class UptimeArchiver {
     if (this.running) return;
     this.running = true;
     try {
-      const archived = await archiveOldUptimeChecks();
-      if (archived > 0) {
-        logger.info({ archived, reason }, 'archived uptime checks older than 365 days');
+      try {
+        const archived = await archiveOldUptimeChecks();
+        if (archived > 0) {
+          logger.info({ archived, reason }, 'archived uptime checks older than 365 days');
+        }
+      } catch (error) {
+        logger.error({ err: error, reason }, 'failed to archive old uptime checks');
       }
-    } catch (error) {
-      logger.error({ err: error, reason }, 'failed to archive old uptime checks');
+
+      if (reason === 'midnight') {
+        try {
+          const deleted = await cleanupDatabaseBackups();
+          if (deleted > 0) {
+            logger.info({ deleted, reason }, 'deleted old database backup files');
+          }
+        } catch (error) {
+          logger.error({ err: error, reason }, 'failed to clean database backup files');
+        }
+      }
     } finally {
       this.running = false;
     }

@@ -22,9 +22,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
 import { useManagerSettings, useOverview } from '@/hooks/use-queries';
 import { useUpdateSettings } from '@/hooks/use-project-actions';
+import { api } from '@/lib/api';
 import { formatBytes, formatUptime } from '@/lib/utils';
 
 export function SettingsPage() {
@@ -34,6 +36,7 @@ export function SettingsPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = React.useState<ManagerSettings | null>(null);
+  const [preparingBackup, setPreparingBackup] = React.useState(false);
 
   React.useEffect(() => {
     if (settingsQuery.data) setForm(settingsQuery.data);
@@ -52,6 +55,26 @@ export function SettingsPage() {
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
+  };
+
+  const prepareBackup = async () => {
+    if (preparingBackup) return;
+    setPreparingBackup(true);
+    try {
+      const dump = await api.settings.prepareDatabaseDump();
+      const anchor = document.createElement('a');
+      anchor.href = dump.downloadUrl;
+      anchor.download = dump.fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } catch (error) {
+      toast.error('Database backup failed', {
+        description: error instanceof Error ? error.message : 'Unknown error',
+      });
+    } finally {
+      setPreparingBackup(false);
+    }
   };
 
   const daemon = overview.data?.daemon;
@@ -290,11 +313,19 @@ export function SettingsPage() {
               <CardTitle>Database backup</CardTitle>
             </CardHeader>
             <CardContent className="p-4">
-              <Button asChild variant="outline" size="sm" className="w-full">
-                <a href="/api/settings/database-dump" download>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => void prepareBackup()}
+                disabled={preparingBackup}
+              >
+                {preparingBackup ? (
+                  <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+                ) : (
                   <Download className="h-3.5 w-3.5" />
-                  Download SQL backup
-                </a>
+                )}
+                {preparingBackup ? 'Preparing backup' : 'Download SQL backup'}
               </Button>
             </CardContent>
           </Card>

@@ -314,6 +314,12 @@ export interface ProjectCreateInput {
 
 export type ProjectUpdateInput = Partial<Omit<ProjectCreateInput, 'sourceType'>>;
 
+export interface DatabaseDumpDto {
+  id: string;
+  fileName: string;
+  downloadUrl: string;
+}
+
 export interface ManagerSettings {
   logRetentionDays: number;
   logMaxFileBytes: number;

@@ -435,11 +435,24 @@ Returns `[{ "name": "main", "current": true, "remote": false }]`.
 Any subset. Values are validated and persisted in MySQL. When auto-restart is disabled, existing
 crash timers already scheduled may still run once; the setting is checked when scheduling.
 
-### `GET /api/settings/database-dump`
+### `POST /api/settings/database-dump`
 
-Requires auth and is limited to two requests per minute. Runs `mysqldump`/`mariadb-dump` for the
-configured database and returns the SQL file as an attachment. A temporary file is used only for
-the transfer and deleted after the response ends.
+Requires auth and is limited to two preparations per minute. Runs `mysqldump`/`mariadb-dump` for the
+configured database and stores the SQL file under `.tmp/backups/`. Returns:
+
+```json
+{
+  "id": "uuid",
+  "fileName": "server-manager-backup-20260101-120000.sql",
+  "downloadUrl": "/api/settings/database-dump/uuid"
+}
+```
+
+Files remain until the midnight maintenance job deletes all SQL backups.
+
+### `GET /api/settings/database-dump/:id`
+
+Requires auth and downloads the prepared SQL file as an attachment. Only UUID file ids are accepted.
 
 ---
 

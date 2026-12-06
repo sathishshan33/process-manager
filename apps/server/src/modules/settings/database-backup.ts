@@ -1,34 +1,39 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
-import { readdir, stat, unlink } from 'node:fs/promises';
+import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
+import type { DatabaseDumpDto } from '@server-manager/shared';
 import { config } from '../../config.js';
-import { AppError } from '../../lib/errors.js';
+import { AppError, NotFoundError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 
 const DUMP_PREFIX = 'server-manager-backup-';
-const STALE_DUMP_MS = 60 * 60 * 1000;
+const BACKUP_DIR = path.join(config.repoRoot, '.tmp', 'backups');
+const activeDownloads = new Set<string>();
 let activeDumps = 0;
 
-export interface DatabaseDump {
+export interface DatabaseDumpFile {
   filePath: string;
   downloadName: string;
 }
 
-function timestamp(): string {
-  const now = new Date();
+function timestamp(date = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
-    now.getHours(),
-  )}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(
+    date.getHours(),
+  )}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
 function dumpCommand(): string {
   return (
     process.env.SERVER_MANAGER_MYSQLDUMP_PATH ??
-    (existsSync('/usr/bin/mysqldump') ? '/usr/bin/mysqldump' : '/usr/bin/mariadb-dump')
+    (existsSync('/usr/bin/mysqldump')
+      ? '/usr/bin/mysqldump'
+      : existsSync('/usr/bin/mariadb-dump')
+        ? '/usr/bin/mariadb-dump'
+        : 'mariadb-dump')
   );
 }
 
@@ -69,8 +74,6 @@ function databaseArguments(): { args: string[]; password: string } {
     user,
     '--single-transaction',
     '--quick',
-    '--routines',
-    '--events',
     '--triggers',
     '--default-character-set=utf8mb4',
     '--databases',
@@ -80,29 +83,24 @@ function databaseArguments(): { args: string[]; password: string } {
   return { args, password };
 }
 
-async function cleanupStaleDumps(): Promise<void> {
-  try {
-    const entries = await readdir(config.tmpDir);
-    const cutoff = Date.now() - STALE_DUMP_MS;
-    await Promise.all(
-      entries
-        .filter((entry) => entry.startsWith(DUMP_PREFIX) && entry.endsWith('.sql'))
-        .map(async (entry) => {
-          const filePath = path.join(config.tmpDir, entry);
-          try {
-            const info = await stat(filePath);
-            if (info.mtimeMs < cutoff) await unlink(filePath);
-          } catch {
-            // Ignore files that disappeared or cannot be inspected.
-          }
-        }),
-    );
-  } catch {
-    // The temp directory is created at startup; cleanup is best effort.
-  }
+async function ensureBackupDirectory(): Promise<void> {
+  await mkdir(BACKUP_DIR, { recursive: true, mode: 0o700 });
 }
 
-export async function createDatabaseDump(): Promise<DatabaseDump> {
+async function removeBackup(filePath: string): Promise<void> {
+  await mkdir(BACKUP_DIR, { recursive: true, mode: 0o700 }).catch(() => undefined);
+  await unlink(filePath).catch(() => undefined);
+}
+
+export function beginDatabaseDownload(filePath: string): void {
+  activeDownloads.add(filePath);
+}
+
+export function endDatabaseDownload(filePath: string): void {
+  activeDownloads.delete(filePath);
+}
+
+export async function createDatabaseDump(): Promise<DatabaseDumpDto> {
   if (activeDumps >= 2) {
     throw new AppError('A database backup is already being prepared', {
       statusCode: 409,
@@ -110,9 +108,10 @@ export async function createDatabaseDump(): Promise<DatabaseDump> {
     });
   }
   activeDumps += 1;
-  await cleanupStaleDumps();
+  await ensureBackupDirectory();
 
-  const filePath = path.join(config.tmpDir, `${DUMP_PREFIX}${randomUUID()}.sql`);
+  const id = randomUUID();
+  const filePath = path.join(BACKUP_DIR, `${DUMP_PREFIX}${id}.sql`);
   const output = createWriteStream(filePath, { mode: 0o600 });
   let stderr = '';
   let child: ReturnType<typeof spawn> | null = null;
@@ -142,19 +141,19 @@ export async function createDatabaseDump(): Promise<DatabaseDump> {
     }
 
     const info = await stat(filePath);
-    if (info.size === 0) {
-      throw new Error('mysqldump produced an empty file');
-    }
+    if (info.size === 0) throw new Error('mysqldump produced an empty file');
+    logger.info({ bytes: info.size, id }, 'database backup prepared');
 
-    logger.info({ bytes: info.size }, 'database backup prepared');
+    const downloadName = `server-manager-backup-${timestamp()}.sql`;
     return {
-      filePath,
-      downloadName: `server-manager-backup-${timestamp()}.sql`,
+      id,
+      fileName: downloadName,
+      downloadUrl: `/api/settings/database-dump/${id}`,
     };
   } catch (error) {
     if (child && !child.killed) child.kill('SIGKILL');
     output.destroy();
-    await unlink(filePath).catch(() => undefined);
+    await removeBackup(filePath);
     logger.error({ err: error, stderr: stderr.slice(0, 2_000) }, 'database backup failed');
     throw new AppError('Database backup could not be created', {
       statusCode: 500,
@@ -165,6 +164,47 @@ export async function createDatabaseDump(): Promise<DatabaseDump> {
   }
 }
 
-export async function removeDatabaseDump(filePath: string): Promise<void> {
-  await unlink(filePath).catch(() => undefined);
+export async function getDatabaseDump(id: string): Promise<DatabaseDumpFile> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new NotFoundError('Database backup not found');
+  }
+  const filePath = path.join(BACKUP_DIR, `${DUMP_PREFIX}${id}.sql`);
+  let info;
+  try {
+    info = await stat(filePath);
+  } catch {
+    throw new NotFoundError('Database backup not found');
+  }
+  if (!info.isFile()) throw new NotFoundError('Database backup not found');
+  return {
+    filePath,
+    downloadName: `server-manager-backup-${timestamp(info.mtime)}.sql`,
+  };
+}
+
+export async function cleanupDatabaseBackups(): Promise<number> {
+  let deleted = 0;
+  const cleanDirectory = async (directory: string) => {
+    let entries: string[];
+    try {
+      entries = await readdir(directory);
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!/^server-manager-backup-.*\.sql$/i.test(entry)) continue;
+      const filePath = path.join(directory, entry);
+      if (activeDownloads.has(filePath)) continue;
+      try {
+        await unlink(filePath);
+        deleted += 1;
+      } catch {
+        // Ignore files that disappeared or could not be removed.
+      }
+    }
+  };
+
+  await cleanDirectory(BACKUP_DIR);
+  await cleanDirectory(config.tmpDir);
+  return deleted;
 }

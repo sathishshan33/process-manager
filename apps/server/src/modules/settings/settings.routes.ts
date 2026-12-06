@@ -3,7 +3,12 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { parseInput } from '../../lib/http.js';
 import { requireAuth } from '../auth/auth.service.js';
-import { createDatabaseDump, removeDatabaseDump } from './database-backup.js';
+import {
+  beginDatabaseDownload,
+  createDatabaseDump,
+  endDatabaseDownload,
+  getDatabaseDump,
+} from './database-backup.js';
 
 const updateSchema = z
   .object({
@@ -29,21 +34,32 @@ export async function registerSettingsRoutes(app: FastifyInstance): Promise<void
     return settings;
   });
 
-  app.get(
+  app.post(
     '/api/settings/database-dump',
     {
       preHandler: requireAuth,
       config: { rateLimit: { max: 2, timeWindow: '1 minute' } },
     },
-    async (_request, reply) => {
-      const dump = await createDatabaseDump();
+    async () => createDatabaseDump(),
+  );
+
+  app.get(
+    '/api/settings/database-dump/:id',
+    {
+      preHandler: requireAuth,
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const dump = await getDatabaseDump(id);
+      beginDatabaseDownload(dump.filePath);
       const stream = createReadStream(dump.filePath);
-      let cleaned = false;
+      let finished = false;
       const cleanup = () => {
-        if (cleaned) return;
-        cleaned = true;
+        if (finished) return;
+        finished = true;
         stream.destroy();
-        void removeDatabaseDump(dump.filePath);
+        endDatabaseDownload(dump.filePath);
       };
       stream.once('end', cleanup);
       stream.once('error', cleanup);

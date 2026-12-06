@@ -74,11 +74,11 @@ deployment pipeline.
 ### Database backup
 
 - Settings includes a **Download SQL backup** action.
-- It runs `mysqldump` (or `mariadb-dump`) for the configured database and streams the generated
+- It runs `mysqldump` (or `mariadb-dump`) for the configured database and downloads the generated
   SQL file to the browser.
-- The dump is authenticated and limited to two downloads per minute.
-- A temporary file is created with user-only permissions and removed as soon as the download ends;
-  no backup is retained by Server-manager.
+- Each click creates a new dump under the project `.tmp/backups/` directory with user-only
+  permissions. Files remain available until the midnight maintenance job removes every SQL backup.
+- The dump is authenticated and limited to two preparations per minute.
 
 ### Projects
 

@@ -19,6 +19,7 @@ import type {
   UptimeStatusResponse,
   UptimeTimelineResponse,
   SystemDetails,
+  DatabaseDumpDto,
 } from '@server-manager/shared';
 
 export class ApiError extends Error {
@@ -166,6 +167,11 @@ export const api = {
       request<ManagerSettings>('/api/settings', {
         method: 'PATCH',
         body: jsonBody(patch),
+      }),
+    prepareDatabaseDump: () =>
+      request<DatabaseDumpDto>('/api/settings/database-dump', {
+        method: 'POST',
+        body: jsonBody({}),
       }),
   },
   health: () => request<{ status: string; name: string; version: string }>('/api/health'),
