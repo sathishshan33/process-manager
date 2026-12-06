@@ -90,6 +90,19 @@ export interface ProjectRuntime {
   autoRestartScheduled: boolean;
 }
 
+export interface DiskUsage {
+  device: string;
+  label: string;
+  model: string | null;
+  mountpoint: string | null;
+  filesystem: string | null;
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  usagePercent: number;
+  mounted: boolean;
+}
+
 export interface SystemMetrics {
   cpuUsagePercent: number;
   cpuCores: number;
@@ -101,6 +114,7 @@ export interface SystemMetrics {
   platform: string;
   arch: string;
   nodeVersion: string;
+  disks: DiskUsage[];
 }
 
 export interface DaemonInfo {

@@ -1,9 +1,49 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync, statfsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
+import type { DiskUsage } from '@server-manager/shared';
 import { isLinux } from './process-identity.js';
 
 const CLOCK_TICKS = 100; // Linux USER_HZ is effectively always 100 for /proc.
 const PAGE_SIZE = 4096;
+const DISK_CACHE_MS = 15_000;
+const SKIPPED_FILESYSTEMS = new Set([
+  'autofs',
+  'binfmt_misc',
+  'bpf',
+  'cgroup',
+  'cgroup2',
+  'configfs',
+  'debugfs',
+  'devpts',
+  'devtmpfs',
+  'efivarfs',
+  'fusectl',
+  'hugetlbfs',
+  'mqueue',
+  'nsfs',
+  'proc',
+  'pstore',
+  'ramfs',
+  'securityfs',
+  'sysfs',
+  'tmpfs',
+  'tracefs',
+]);
+
+interface LsblkDevice {
+  name?: string;
+  type?: string;
+  size?: string | number;
+  fstype?: string | null;
+  label?: string | null;
+  mountpoint?: string | null;
+  model?: string | null;
+  children?: LsblkDevice[];
+}
+
+let diskCache: { at: number; disks: DiskUsage[] } = { at: 0, disks: [] };
 
 export interface TreeMetrics {
   cpuPercent: number;
@@ -134,6 +174,160 @@ export function systemCpuPercent(): number {
   return Math.min(100, Math.max(0, Math.round((1 - idleDelta / totalDelta) * 1000) / 10));
 }
 
+function readMountUsage(mountpoint: string, fallbackBytes: number): Omit<DiskUsage, 'device' | 'label' | 'model' | 'mountpoint' | 'filesystem' | 'mounted'> {
+  try {
+    const stats = statfsSync(mountpoint);
+    const totalBytes = Number(stats.blocks) * Number(stats.bsize);
+    const freeBytes = Number(stats.bavail) * Number(stats.bsize);
+    const usedBytes = Math.max(0, totalBytes - freeBytes);
+    return {
+      totalBytes,
+      usedBytes,
+      freeBytes,
+      usagePercent: totalBytes > 0 ? Math.round((usedBytes / totalBytes) * 1000) / 10 : 0,
+    };
+  } catch {
+    return {
+      totalBytes: fallbackBytes,
+      usedBytes: 0,
+      freeBytes: 0,
+      usagePercent: 0,
+    };
+  }
+}
+
+function devicePath(name: string): string {
+  return name.startsWith('/dev/') ? name : `/dev/${name}`;
+}
+
+function normalizeText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function collectFromLsblk(): DiskUsage[] {
+  const raw = execFileSync(
+    'lsblk',
+    ['-J', '-b', '-o', 'NAME,TYPE,SIZE,FSTYPE,LABEL,MOUNTPOINT,MODEL'],
+    { encoding: 'utf8', timeout: 2_500, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  const parsed = JSON.parse(raw) as { blockdevices?: LsblkDevice[] };
+  const roots = Array.isArray(parsed.blockdevices) ? parsed.blockdevices : [];
+  const disks: DiskUsage[] = [];
+  const seenMounts = new Set<string>();
+
+  const walk = (device: LsblkDevice, disk: LsblkDevice) => {
+    const mountpoint = normalizeText(device.mountpoint);
+    if (mountpoint && !seenMounts.has(mountpoint)) {
+      seenMounts.add(mountpoint);
+      const model = normalizeText(disk.model) ?? normalizeText(device.model);
+      const label = normalizeText(device.label) ?? model ?? normalizeText(device.name) ?? 'Disk';
+      const usage = readMountUsage(mountpoint, Number(device.size ?? disk.size ?? 0));
+      disks.push({
+        device: devicePath(device.name ?? ''),
+        label,
+        model,
+        mountpoint,
+        filesystem: normalizeText(device.fstype),
+        mounted: true,
+        ...usage,
+      });
+    }
+    for (const child of device.children ?? []) walk(child, disk);
+  };
+
+  for (const disk of roots) {
+    const name = disk.name ?? '';
+    if (disk.type !== 'disk' || /^(loop|zram|ram|sr|fd)/.test(name)) continue;
+    const before = disks.length;
+    walk(disk, disk);
+    if (disks.length === before) {
+      disks.push({
+        device: devicePath(name),
+        label: normalizeText(disk.label) ?? normalizeText(disk.model) ?? name,
+        model: normalizeText(disk.model),
+        mountpoint: null,
+        filesystem: normalizeText(disk.fstype),
+        totalBytes: Number(disk.size ?? 0),
+        usedBytes: 0,
+        freeBytes: 0,
+        usagePercent: 0,
+        mounted: false,
+      });
+    }
+  }
+
+  return disks.sort(sortDisks);
+}
+
+function decodeMountField(value: string): string {
+  return value
+    .replace(/\\040/g, ' ')
+    .replace(/\\011/g, '\t')
+    .replace(/\\012/g, '\n')
+    .replace(/\\134/g, '\\');
+}
+
+function collectFromProcMounts(): DiskUsage[] {
+  let raw: string;
+  try {
+    raw = readFileSync('/proc/mounts', 'utf8');
+  } catch {
+    return [];
+  }
+
+  const disks: DiskUsage[] = [];
+  const seenMounts = new Set<string>();
+  for (const line of raw.split('\n')) {
+    if (!line.trim()) continue;
+    const [rawDevice, rawMountpoint, rawFilesystem] = line.split(' ');
+    if (!rawDevice || !rawMountpoint || !rawFilesystem) continue;
+    const device = decodeMountField(rawDevice);
+    const mountpoint = decodeMountField(rawMountpoint);
+    const filesystem = decodeMountField(rawFilesystem);
+    if (!device.startsWith('/dev/') || SKIPPED_FILESYSTEMS.has(filesystem)) continue;
+    if (/^\/dev\/(loop|zram|ram|sr|fd)/.test(device) || seenMounts.has(mountpoint)) continue;
+    seenMounts.add(mountpoint);
+    const name = device.split('/').pop() ?? device;
+    const usage = readMountUsage(mountpoint, 0);
+    disks.push({
+      device,
+      label: name,
+      model: null,
+      mountpoint,
+      filesystem,
+      mounted: true,
+      ...usage,
+    });
+  }
+  return disks.sort(sortDisks);
+}
+
+function sortDisks(a: DiskUsage, b: DiskUsage): number {
+  if (a.mounted !== b.mounted) return a.mounted ? -1 : 1;
+  return (a.mountpoint ?? a.device).localeCompare(b.mountpoint ?? b.device);
+}
+
+function systemDisks(): DiskUsage[] {
+  if (!isLinux) return [];
+  if (Date.now() - diskCache.at < DISK_CACHE_MS) return diskCache.disks;
+  let disks: DiskUsage[] = [];
+  try {
+    disks = collectFromLsblk();
+  } catch {
+    disks = [];
+  }
+  if (disks.length === 0) {
+    try {
+      disks = collectFromProcMounts();
+    } catch {
+      disks = [];
+    }
+  }
+  diskCache = { at: Date.now(), disks };
+  return disks;
+}
+
 export function systemMetrics() {
   const total = os.totalmem();
   const free = os.freemem();
@@ -149,5 +343,6 @@ export function systemMetrics() {
     platform: `${os.type()} ${os.release()}`,
     arch: os.arch(),
     nodeVersion: process.version,
+    disks: systemDisks(),
   };
 }

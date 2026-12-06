@@ -56,6 +56,7 @@ deployment pipeline.
 
 - Real project counts, running/stopped/crashed states, system CPU/RAM, system uptime, daemon
   status, per-project PID, CPU, memory, and last deployment.
+- A System card lists every connected disk and mounted filesystem with used, free, and total space.
 - Live updates over one authenticated WebSocket.
 - Quick start, stop, restart, deploy, logs, and settings actions.
 

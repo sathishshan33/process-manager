@@ -176,6 +176,9 @@ project, streamed line-by-line, redacted, and capped at 2 MiB in MySQL.
   managed PID.
 - CPU percentage is computed from tick deltas and wall-clock elapsed time.
 - Host CPU is computed from `os.cpus()` deltas; host memory from `os.totalmem/freemem`.
+- Disk inventory comes from `lsblk` and is refreshed every 15 seconds. Mounted filesystems use
+  `statfsSync` for used and free bytes; unmounted physical disks are listed without a usage bar.
+  If `lsblk` is unavailable, mounted `/dev/*` entries from `/proc/mounts` are used instead.
 - Persists samples roughly every 16 seconds to `resource_samples` for history charts.
 
 On non-Linux hosts, process-tree metrics intentionally report zero rather than fabricated values.
