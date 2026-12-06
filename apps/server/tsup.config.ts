@@ -9,5 +9,5 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   splitting: false,
-  noExternal: ['@process-manager/shared'],
+  noExternal: ['@server-manager/shared'],
 });

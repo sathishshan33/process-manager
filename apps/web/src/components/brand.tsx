@@ -23,7 +23,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       <BrandMark />
       {!compact ? (
         <div className="leading-none">
-          <div className="text-[15px] font-semibold tracking-[-0.02em] text-ink">Process-manager</div>
+          <div className="text-[15px] font-semibold tracking-[-0.02em] text-ink">Server-manager</div>
           <div className="mt-1 text-[9px] uppercase tracking-[0.16em] text-subtle">
             Service manager
           </div>

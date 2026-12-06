@@ -12,7 +12,7 @@ async function main(): Promise<void> {
     const confirm = await rl.question('Confirm password: ');
     if (password !== confirm) throw new Error('Passwords do not match.');
     const hash = await bcrypt.hash(password, 12);
-    process.stdout.write(`\nPROCESS_MANAGER_ADMIN_PASSWORD_HASH=${hash}\n\n`);
+    process.stdout.write(`\nSERVER_MANAGER_ADMIN_PASSWORD_HASH=${hash}\n\n`);
   } finally {
     rl.close();
   }

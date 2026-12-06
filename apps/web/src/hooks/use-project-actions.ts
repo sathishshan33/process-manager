@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { DeploymentDto, ProjectDto, ProjectUpdateInput } from '@process-manager/shared';
+import type { DeploymentDto, ProjectDto, ProjectUpdateInput } from '@server-manager/shared';
 import { api, ApiError } from '@/lib/api';
 
 function getErrorMessage(error: unknown): string {

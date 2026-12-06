@@ -2,9 +2,9 @@ import pino from 'pino';
 import { config } from '../config.js';
 
 export const logger = pino({
-  name: 'process-manager',
+  name: 'server-manager',
   level: config.logLevel,
-  base: { service: 'process-manager' },
+  base: { service: 'server-manager' },
   redact: {
     paths: [
       'password',

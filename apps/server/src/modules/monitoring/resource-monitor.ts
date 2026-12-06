@@ -1,4 +1,4 @@
-import type { ManagerSettings, SystemMetrics } from '@process-manager/shared';
+import type { ManagerSettings, SystemMetrics } from '@server-manager/shared';
 import { logger } from '../../lib/logger.js';
 import { LinuxProcessSampler, systemMetrics } from '../../lib/process-metrics.js';
 import { LogManager } from '../logs/log-manager.js';

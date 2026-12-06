@@ -9,7 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Activity, Cpu, MemoryStick, RotateCcw } from 'lucide-react';
-import type { MetricSample, ProcessSessionDto, ProjectDto } from '@process-manager/shared';
+import type { MetricSample, ProcessSessionDto, ProjectDto } from '@server-manager/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProjectMetrics, useProjectSessions } from '@/hooks/use-queries';

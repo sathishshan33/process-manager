@@ -1,5 +1,5 @@
 {
-  "name": "@process-manager/web",
+  "name": "@server-manager/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",

@@ -6,7 +6,7 @@ import type {
   ProjectUpdateInput,
   RestartPolicy,
   RuntimeType,
-} from '@process-manager/shared';
+} from '@server-manager/shared';
 import { actionQueue } from '../../lib/async-queue.js';
 import {
   decryptJson,

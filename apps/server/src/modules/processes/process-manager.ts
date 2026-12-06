@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { stat } from 'node:fs/promises';
-import type { ProjectRuntime, ProjectStatus } from '@process-manager/shared';
+import type { ProjectRuntime, ProjectStatus } from '@server-manager/shared';
 import { actionQueue } from '../../lib/async-queue.js';
 import { safeChildEnv } from '../../lib/child-env.js';
 import { parseCommand } from '../../lib/command.js';
@@ -443,8 +443,8 @@ export class ProcessManager {
         cwd: project.installDirectory,
         env: safeChildEnv({
           ...environment,
-          PROCESS_MANAGER_PROJECT_ID: project.id,
-          PROCESS_MANAGER_SESSION_ID: sessionUuid,
+          SERVER_MANAGER_PROJECT_ID: project.id,
+          SERVER_MANAGER_SESSION_ID: sessionUuid,
         }),
         detached: true,
         windowsHide: true,

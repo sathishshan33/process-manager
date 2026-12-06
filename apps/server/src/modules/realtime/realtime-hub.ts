@@ -5,7 +5,7 @@ import type {
   OverviewResponse,
   ProjectDto,
   WsServerMessage,
-} from '@process-manager/shared';
+} from '@server-manager/shared';
 import { events } from '../../lib/events.js';
 import { logger } from '../../lib/logger.js';
 

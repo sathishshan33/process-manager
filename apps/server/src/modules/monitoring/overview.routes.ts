@@ -9,7 +9,7 @@ export async function registerOverviewRoutes(
   app.get('/api/health', async () => {
     return {
       status: 'ok',
-      name: 'Process-manager',
+      name: 'Server-manager',
       version: config.version,
       uptimeSeconds: Math.floor(process.uptime()),
     };

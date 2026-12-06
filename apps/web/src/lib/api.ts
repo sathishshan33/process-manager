@@ -12,7 +12,7 @@ import type {
   ProjectUpdateInput,
   ProcessSessionDto,
   DaemonInfo,
-} from '@process-manager/shared';
+} from '@server-manager/shared';
 
 export class ApiError extends Error {
   readonly status: number;

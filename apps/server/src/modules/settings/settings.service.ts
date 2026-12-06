@@ -1,4 +1,4 @@
-import type { ManagerSettings } from '@process-manager/shared';
+import type { ManagerSettings } from '@server-manager/shared';
 import { z } from 'zod';
 import { config } from '../../config.js';
 import { logger } from '../../lib/logger.js';

@@ -37,13 +37,13 @@ const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ping') }),
 ]);
 
-export interface ProcessManagerApplication {
+export interface ServerManagerApplication {
   app: FastifyInstance;
   initialize: () => Promise<void>;
   shutdown: (reason: string) => Promise<void>;
 }
 
-export async function createApplication(): Promise<ProcessManagerApplication> {
+export async function createApplication(): Promise<ServerManagerApplication> {
   await mkdir(config.projectsRoot, { recursive: true, mode: 0o750 });
   await mkdir(config.dataDir, { recursive: true, mode: 0o750 });
   await mkdir(config.logDir, { recursive: true, mode: 0o750 });
@@ -137,7 +137,7 @@ export async function createApplication(): Promise<ProcessManagerApplication> {
 
   app.get('/', async (_request, reply) => {
     if (!existsSync(path.join(config.webDist, 'index.html'))) {
-      return reply.type('text/plain').send('Process-manager API is running. Build the web app with `npm run build -w @process-manager/web`.');
+      return reply.type('text/plain').send('Server-manager API is running. Build the web app with `npm run build -w @server-manager/web`.');
     }
     return reply.sendFile('index.html');
   });
@@ -246,7 +246,7 @@ export async function createApplication(): Promise<ProcessManagerApplication> {
     }
     const indexPath = path.join(config.webDist, 'index.html');
     if (!existsSync(indexPath)) {
-      return reply.code(404).type('text/plain').send('Process-manager web interface is not built.');
+      return reply.code(404).type('text/plain').send('Server-manager web interface is not built.');
     }
     return readFile(indexPath)
       .then((html) => reply.type('text/html').header('Cache-Control', 'no-store').send(html))
@@ -284,7 +284,7 @@ export async function createApplication(): Promise<ProcessManagerApplication> {
   const shutdown = async (reason: string): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    logger.info({ reason, shutdownMode: config.shutdownMode }, 'shutting down Process-manager');
+    logger.info({ reason, shutdownMode: config.shutdownMode }, 'shutting down Server-manager');
     if (overviewTimer) clearInterval(overviewTimer);
     resourceMonitor.stop();
     realtimeHub.stop();

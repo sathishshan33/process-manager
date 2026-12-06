@@ -10,7 +10,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import type { ProjectDto } from '@process-manager/shared';
+import type { ProjectDto } from '@server-manager/shared';
 import { ProjectForm } from '@/components/projects/project-form';
 import { DeleteProjectDialog } from '@/components/projects/delete-project-dialog';
 import { SectionCard } from '@/components/projects/section-card';
@@ -182,7 +182,7 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
               Delete project
             </div>
             <p className="mt-0.5 max-w-lg text-[10.5px] leading-5 text-subtle">
-              Removes the project from Process-manager. You can optionally delete the installation directory
+              Removes the project from Server-manager. You can optionally delete the installation directory
               after typing the exact project name.
             </p>
           </div>
@@ -204,7 +204,7 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Stop this application process?</AlertDialogTitle>
             <AlertDialogDescription>
-              Process-manager sends SIGTERM to the managed process group and waits up to{' '}
+              Server-manager sends SIGTERM to the managed process group and waits up to{' '}
               {project.stopTimeoutMs / 1000}s before SIGKILL. The project configuration and repository
               stay intact.
             </AlertDialogDescription>

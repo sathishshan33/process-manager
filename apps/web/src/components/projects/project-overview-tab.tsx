@@ -10,7 +10,7 @@ import {
   ServerCog,
   Terminal,
 } from 'lucide-react';
-import type { ProjectDto } from '@process-manager/shared';
+import type { ProjectDto } from '@server-manager/shared';
 import { ProjectActions } from '@/components/projects/project-actions';
 import { DeploymentStatusBadge } from '@/components/deployments/deployment-status';
 import { Button } from '@/components/ui/button';

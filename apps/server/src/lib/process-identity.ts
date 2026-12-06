@@ -100,7 +100,7 @@ export function isPidAlive(pid: number): boolean {
 }
 
 /**
- * Prove a PID still belongs to a specific Process-manager process before signalling it.
+ * Prove a PID still belongs to a specific Server-manager process before signalling it.
  *
  * Linux requires the stored start-time tick, a matching loop iteration session
  * marker and a matching project marker. A bare PID is never trusted.
@@ -144,14 +144,14 @@ export async function verifyProcess(expected: ExpectedProcess): Promise<Identity
       reason: 'process environment is not readable; refusing to signal an unverified PID',
     };
   }
-  if (environ.PROCESS_MANAGER_SESSION_ID !== expected.sessionUuid) {
+  if (environ.SERVER_MANAGER_SESSION_ID !== expected.sessionUuid) {
     return {
       alive: true,
       verified: false,
       reason: 'process session marker does not match',
     };
   }
-  if (environ.PROCESS_MANAGER_PROJECT_ID !== expected.projectId) {
+  if (environ.SERVER_MANAGER_PROJECT_ID !== expected.projectId) {
     return {
       alive: true,
       verified: false,

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { DeploymentDto, DeploymentStatus, LogEntry, ProjectRuntime } from '@process-manager/shared';
+import type { DeploymentDto, DeploymentStatus, LogEntry, ProjectRuntime } from '@server-manager/shared';
 
 export interface DeploymentLogEvent {
   projectId: string;
@@ -14,7 +14,7 @@ export interface NotificationEvent {
   message: string;
 }
 
-interface ProcessManagerEvents {
+interface ServerManagerEvents {
   runtime: [projectId: string, runtime: ProjectRuntime];
   log: [entry: LogEntry];
   deploymentLog: [event: DeploymentLogEvent];
@@ -25,7 +25,7 @@ interface ProcessManagerEvents {
   projectRemoved: [projectId: string];
 }
 
-type Handler<K extends keyof ProcessManagerEvents> = (...args: ProcessManagerEvents[K]) => void;
+type Handler<K extends keyof ServerManagerEvents> = (...args: ServerManagerEvents[K]) => void;
 
 class TypedEventBus {
   private readonly emitter = new EventEmitter();
@@ -34,17 +34,17 @@ class TypedEventBus {
     this.emitter.setMaxListeners(50);
   }
 
-  on<K extends keyof ProcessManagerEvents>(event: K, handler: Handler<K>): this {
+  on<K extends keyof ServerManagerEvents>(event: K, handler: Handler<K>): this {
     this.emitter.on(event, handler);
     return this;
   }
 
-  off<K extends keyof ProcessManagerEvents>(event: K, handler: Handler<K>): this {
+  off<K extends keyof ServerManagerEvents>(event: K, handler: Handler<K>): this {
     this.emitter.off(event, handler);
     return this;
   }
 
-  emit<K extends keyof ProcessManagerEvents>(event: K, ...args: ProcessManagerEvents[K]): boolean {
+  emit<K extends keyof ServerManagerEvents>(event: K, ...args: ServerManagerEvents[K]): boolean {
     return this.emitter.emit(event, ...args);
   }
 

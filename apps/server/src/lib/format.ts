@@ -1,4 +1,4 @@
-import type { DeploymentDto, DeploymentStatus } from '@process-manager/shared';
+import type { DeploymentDto, DeploymentStatus } from '@server-manager/shared';
 import type { DeploymentRow } from '../db/schema.js';
 
 export function iso(date: Date | null | undefined): string | null {

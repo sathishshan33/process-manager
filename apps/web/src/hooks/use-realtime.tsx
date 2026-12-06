@@ -8,7 +8,7 @@ import type {
   ProjectDto,
   WsClientMessage,
   WsServerMessage,
-} from '@process-manager/shared';
+} from '@server-manager/shared';
 
 export interface DeploymentLogStreamEvent {
   projectId: string;

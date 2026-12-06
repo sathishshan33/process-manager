@@ -45,8 +45,8 @@ export function safeChildEnv(extra: Record<string, string> = {}): NodeJS.Process
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && PASS_THROUGH.has(key)) env[key] = value;
   }
-  env.PROCESS_MANAGER_MANAGED = '1';
-  env.PROCESS_MANAGER_VERSION = '0.1.0';
+  env.SERVER_MANAGER_MANAGED = '1';
+  env.SERVER_MANAGER_VERSION = '0.1.0';
   for (const [key, value] of Object.entries(extra)) env[key] = value;
   return env;
 }

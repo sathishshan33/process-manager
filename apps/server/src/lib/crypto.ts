@@ -15,7 +15,7 @@ function encryptionKey(): Buffer {
   if (cachedKey) return cachedKey;
   const hex = /^[0-9a-fA-F]{64}$/.test(config.encryptionKey);
   const key = Buffer.from(config.encryptionKey, hex ? 'hex' : 'base64');
-  if (key.length !== 32) throw new Error('PROCESS_MANAGER_ENCRYPTION_KEY must decode to 32 bytes');
+  if (key.length !== 32) throw new Error('SERVER_MANAGER_ENCRYPTION_KEY must decode to 32 bytes');
   cachedKey = key;
   return key;
 }
@@ -56,7 +56,7 @@ export function decryptJson(payload: string): Record<string, string> {
     );
   } catch {
     throw new Error(
-      'Unable to decrypt project environment variables. Check that PROCESS_MANAGER_ENCRYPTION_KEY has not changed.',
+      'Unable to decrypt project environment variables. Check that SERVER_MANAGER_ENCRYPTION_KEY has not changed.',
     );
   }
 }
@@ -85,10 +85,10 @@ export function maskSecret(value: string): string {
 }
 
 const RESERVED_ENV_KEYS = new Set([
-  'PROCESS_MANAGER_MANAGED',
-  'PROCESS_MANAGER_PROJECT_ID',
-  'PROCESS_MANAGER_SESSION_ID',
-  'PROCESS_MANAGER_VERSION',
+  'SERVER_MANAGER_MANAGED',
+  'SERVER_MANAGER_PROJECT_ID',
+  'SERVER_MANAGER_SESSION_ID',
+  'SERVER_MANAGER_VERSION',
 ]);
 
 export function validateEnvironmentVariables(
@@ -106,7 +106,7 @@ export function validateEnvironmentVariables(
       throw new ValidationError(`Invalid environment variable name: ${key}`);
     }
     if (RESERVED_ENV_KEYS.has(key)) {
-      throw new ValidationError(`${key} is reserved by Process-manager and cannot be overridden`);
+      throw new ValidationError(`${key} is reserved by Server-manager and cannot be overridden`);
     }
     if (typeof value !== 'string' || value.length > 16_384) {
       throw new ValidationError(`Environment variable ${key} is too large`);

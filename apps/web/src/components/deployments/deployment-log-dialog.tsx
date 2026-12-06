@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { GitCommitHorizontal, Loader2, RotateCcw } from 'lucide-react';
-import type { DeploymentDto } from '@process-manager/shared';
+import type { DeploymentDto } from '@server-manager/shared';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

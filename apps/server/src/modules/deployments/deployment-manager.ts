@@ -1,4 +1,4 @@
-import type { DeployRequest, DeploymentDto } from '@process-manager/shared';
+import type { DeployRequest, DeploymentDto } from '@server-manager/shared';
 import { actionQueue } from '../../lib/async-queue.js';
 import { safeChildEnv } from '../../lib/child-env.js';
 import { parseCommand } from '../../lib/command.js';
@@ -245,7 +245,7 @@ export class DeploymentManager {
     const parsed = parseCommand(rawCommand, 'Project command');
     const env = safeChildEnv({
       ...environment,
-      PROCESS_MANAGER_PROJECT_ID: project.id,
+      SERVER_MANAGER_PROJECT_ID: project.id,
       // Do not force NODE_ENV here: npm treats NODE_ENV=production as
       // --omit=dev, which would hide build tools such as tsc/vite.
     });

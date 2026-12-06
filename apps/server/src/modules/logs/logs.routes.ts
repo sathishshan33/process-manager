@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { LogType } from '@process-manager/shared';
+import type { LogType } from '@server-manager/shared';
 import { parseInput, parseLogTypes } from '../../lib/http.js';
 import { requireAuth } from '../auth/auth.service.js';
 import { queryRecentLogs } from './logs.repository.js';

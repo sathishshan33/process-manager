@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, lt } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { resourceSamples } from '../../db/schema.js';
-import type { MetricSample } from '@process-manager/shared';
+import type { MetricSample } from '@server-manager/shared';
 
 export async function insertSamples(
   samples: Array<{

@@ -1,8 +1,8 @@
-# Process-manager
+# Server-manager
 
 **Every service. One manager.**
 
-Process-manager is a self-hosted application and process manager for a single Linux machine. It combines a
+Server-manager is a self-hosted application and process manager for a single Linux machine. It combines a
 Git-native deployment runner, a real process supervisor, live logs, and a dark dashboard — without
 Docker and without creating a systemd unit for every application.
 
@@ -23,9 +23,9 @@ stops, and restores all of your applications as managed child processes.
 ## Architecture
 
 ```text
-systemd --user: process-manager.service
+systemd --user: server-manager.service
 │
-└── Process-manager daemon (single Node.js process)
+└── Server-manager daemon (single Node.js process)
     ├── Fastify API
     ├── WebSocket hub
     ├── Git manager
@@ -63,7 +63,7 @@ deployment pipeline.
 
 - Register a **Git repository** or an **existing local folder** with a runtime type, install, build,
   and start commands, environment variables, port, and restart policy.
-- Git projects clone and pull into `PROCESS_MANAGER_PROJECTS_ROOT`. Local projects use any existing
+- Git projects clone and pull into `SERVER_MANAGER_PROJECTS_ROOT`. Local projects use any existing
   absolute directory on the server; deployments run install/build/start there without cloning,
   fetching, or pulling.
 - Node.js, Python, Bun, and arbitrary custom runtimes via user-defined commands.
@@ -116,7 +116,7 @@ deployment pipeline.
 - Node.js **20.19+** and npm.
 - MySQL **8.0+** or MariaDB **10.11+**.
 - Git.
-- A non-root account. Process-manager is designed to run entirely as your user.
+- A non-root account. Server-manager is designed to run entirely as your user.
 
 The dashboard is built with React 19, TypeScript, Tailwind CSS, shadcn-style Radix components,
 Lucide icons, React Query, and Recharts. The server is Fastify, Drizzle ORM, mysql2, Zod, and ws.
@@ -140,22 +140,22 @@ sudo mariadb
 ```
 
 ```sql
-CREATE DATABASE process_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'process_manager'@'127.0.0.1' IDENTIFIED BY 'replace-with-a-strong-db-password';
-GRANT ALL PRIVILEGES ON process_manager.* TO 'process_manager'@'127.0.0.1';
+CREATE DATABASE server_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'server_manager'@'127.0.0.1' IDENTIFIED BY 'replace-with-a-strong-db-password';
+GRANT ALL PRIVILEGES ON server_manager.* TO 'server_manager'@'127.0.0.1';
 FLUSH PRIVILEGES;
 EXIT;
 ```
 
-### 3. Clone and build Process-manager
+### 3. Clone and build Server-manager
 
 ```bash
-git clone <your-process-manager-repository> ~/process-manager
-cd ~/process-manager
+git clone <your-server-manager-repository> ~/server-manager
+cd ~/server-manager
 npm ci
 npm run hash-password
-openssl rand -base64 48   # PROCESS_MANAGER_SESSION_SECRET
-openssl rand -hex 32      # PROCESS_MANAGER_ENCRYPTION_KEY
+openssl rand -base64 48   # SERVER_MANAGER_SESSION_SECRET
+openssl rand -hex 32      # SERVER_MANAGER_ENCRYPTION_KEY
 cp .env.example .env
 ${EDITOR:-nano} .env
 ```
@@ -164,14 +164,14 @@ ${EDITOR:-nano} .env
 
 ```dotenv
 NODE_ENV=production
-PROCESS_MANAGER_DATABASE_URL=mysql://process_manager:replace-with-a-strong-db-password@127.0.0.1:3306/process_manager
-PROCESS_MANAGER_ADMIN_USERNAME=admin
-PROCESS_MANAGER_ADMIN_PASSWORD_HASH=$2b$12$...from-npm-run-hash-password...
-PROCESS_MANAGER_SESSION_SECRET=...from-openssl...
-PROCESS_MANAGER_ENCRYPTION_KEY=...from-openssl...
-PROCESS_MANAGER_PROJECTS_ROOT=$HOME/Server
-PROCESS_MANAGER_DATA_DIR=$HOME/.local/share/process-manager
-PROCESS_MANAGER_SHUTDOWN_MODE=preserve
+SERVER_MANAGER_DATABASE_URL=mysql://server_manager:replace-with-a-strong-db-password@127.0.0.1:3306/server_manager
+SERVER_MANAGER_ADMIN_USERNAME=admin
+SERVER_MANAGER_ADMIN_PASSWORD_HASH=$2b$12$...from-npm-run-hash-password...
+SERVER_MANAGER_SESSION_SECRET=...from-openssl...
+SERVER_MANAGER_ENCRYPTION_KEY=...from-openssl...
+SERVER_MANAGER_PROJECTS_ROOT=$HOME/Server
+SERVER_MANAGER_DATA_DIR=$HOME/.local/share/server-manager
+SERVER_MANAGER_SHUTDOWN_MODE=preserve
 ```
 
 Build and apply migrations:
@@ -182,7 +182,7 @@ npm run db:migrate
 ```
 
 Migrations are also applied automatically on daemon startup when
-`PROCESS_MANAGER_AUTO_MIGRATE=true` (the default).
+`SERVER_MANAGER_AUTO_MIGRATE=true` (the default).
 
 > The first deploy installs dependencies with `npm install` if an install command is configured. Add
 > any project-specific system packages (for example `python`, `bun`, or a compiler) yourself.
@@ -191,11 +191,11 @@ Migrations are also applied automatically on daemon startup when
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp deploy/process-manager.service ~/.config/systemd/user/process-manager.service
+cp deploy/server-manager.service ~/.config/systemd/user/server-manager.service
 systemctl --user daemon-reload
-systemctl --user enable --now process-manager.service
+systemctl --user enable --now server-manager.service
 loginctl enable-linger "$USER"
-journalctl --user -u process-manager.service -f
+journalctl --user -u server-manager.service -f
 ```
 
 Open **http://127.0.0.1:8787** and sign in with the configured admin account.
@@ -203,17 +203,17 @@ Open **http://127.0.0.1:8787** and sign in with the configured admin account.
 Verify:
 
 ```bash
-systemctl --user status process-manager.service
+systemctl --user status server-manager.service
 curl -fsS http://127.0.0.1:8787/api/health
 ```
 
 ### 5. Remote access (optional)
 
-Keep Process-manager bound to loopback and put an authenticated HTTPS reverse proxy in front of it. Example
+Keep Server-manager bound to loopback and put an authenticated HTTPS reverse proxy in front of it. Example
 with Caddy:
 
 ```caddyfile
-process-manager.example.com {
+server-manager.example.com {
     reverse_proxy 127.0.0.1:8787
 }
 ```
@@ -221,11 +221,11 @@ process-manager.example.com {
 Then set:
 
 ```dotenv
-PROCESS_MANAGER_COOKIE_SECURE=true
-PROCESS_MANAGER_TRUST_PROXY=true
+SERVER_MANAGER_COOKIE_SECURE=true
+SERVER_MANAGER_TRUST_PROXY=true
 ```
 
-Only expose the dashboard over HTTPS. Process-manager's built-in login is a single operator account, not a
+Only expose the dashboard over HTTPS. Server-manager's built-in login is a single operator account, not a
 multi-user RBAC system.
 
 ---
@@ -237,7 +237,7 @@ multi-user RBAC system.
 1. Click **New project**.
 2. Choose **Git repository** or **Local folder**.
    - Git: enter the repository URL, branch, and a directory inside
-     `PROCESS_MANAGER_PROJECTS_ROOT`.
+     `SERVER_MANAGER_PROJECTS_ROOT`.
    - Local: enter the absolute path of an existing folder on the server.
 3. Choose a runtime; commands are prefilled for Node/Python/Bun and can be overridden.
 4. Add environment variables if needed.
@@ -262,7 +262,7 @@ your own workflow first.
 - **Restart** restarts the current process without touching Git or dependencies.
 - **Stop** sends SIGTERM, waits, escalates to SIGKILL, and persists `desired_state = stopped`.
 - **Delete process** only stops the process; configuration, repository, logs, and deployments remain.
-- **Delete project** removes Process-manager's management record. Deleting the installation directory is a
+- **Delete project** removes Server-manager's management record. Deleting the installation directory is a
   separate, typed confirmation and is irreversible.
 
 ### Restart policies
@@ -273,26 +273,26 @@ Global auto-restart can be disabled in **Settings**.
 
 ### Daemon restarts and recovery
 
-Process-manager's default `PROCESS_MANAGER_SHUTDOWN_MODE=preserve` leaves applications running during a daemon
-shutdown. On the next start Process-manager verifies each prior PID against its stored start time, process
+Server-manager's default `SERVER_MANAGER_SHUTDOWN_MODE=preserve` leaves applications running during a daemon
+shutdown. On the next start Server-manager verifies each prior PID against its stored start time, process
 group, project ID, session UUID, and environment markers. Verified processes are adopted without
 downtime.
 
-Set `PROCESS_MANAGER_SHUTDOWN_MODE=stop` to stop all managed applications on daemon shutdown; they are then
+Set `SERVER_MANAGER_SHUTDOWN_MODE=stop` to stop all managed applications on daemon shutdown; they are then
 started again from their persisted desired state on next boot. Even in `stop` mode, crash recovery
 uses the same adoption path if a previous daemon dies without cleaning up.
 
 The unit file sets `KillMode=process`, which is required for detached children to survive a
-`systemctl --user restart process-manager.service`. Do not change it to `control-group` if you want adoption.
+`systemctl --user restart server-manager.service`. Do not change it to `control-group` if you want adoption.
 
-### Updating Process-manager
+### Updating Server-manager
 
 ```bash
-cd ~/process-manager
+cd ~/server-manager
 git pull
 npm ci
 npm run build
-systemctl --user restart process-manager.service
+systemctl --user restart server-manager.service
 ```
 
 With `preserve` mode, running applications are re-adopted after the restart. Database migrations run
@@ -305,31 +305,31 @@ on boot.
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `NODE_ENV` | yes | `development` | Use `production` in deployment. |
-| `PROCESS_MANAGER_HOST` | no | `127.0.0.1` | API bind address. |
-| `PROCESS_MANAGER_PORT` | no | `8787` | API port. |
-| `PROCESS_MANAGER_DATABASE_URL` | **yes** | — | MySQL/MariaDB URL. |
-| `PROCESS_MANAGER_DATABASE_SSL` | no | `false` | Enable TLS verification to MySQL. |
-| `PROCESS_MANAGER_ADMIN_USERNAME` | no | `admin` | Operator username. |
-| `PROCESS_MANAGER_ADMIN_PASSWORD_HASH` | **yes** | — | bcrypt hash from `npm run hash-password`. |
-| `PROCESS_MANAGER_SESSION_SECRET` | **yes** | — | ≥32 chars; signs session cookies. |
-| `PROCESS_MANAGER_ENCRYPTION_KEY` | **yes** | — | 64 hex chars / 32-byte base64; encrypts env vars. |
-| `PROCESS_MANAGER_PROJECTS_ROOT` | no | `$HOME/Server` | Git projects clone here. Local projects may use any existing absolute directory. |
-| `PROCESS_MANAGER_DATA_DIR` | no | `$HOME/.local/share/process-manager` | Logs, temp files, runtime data. |
-| `PROCESS_MANAGER_SESSION_TTL_HOURS` | no | `168` | Login session lifetime. |
-| `PROCESS_MANAGER_COOKIE_SECURE` | no | `false` | Set true when served over HTTPS. |
-| `PROCESS_MANAGER_SHUTDOWN_MODE` | no | `preserve` | `preserve` or `stop` applications on daemon stop. |
-| `PROCESS_MANAGER_AUTO_MIGRATE` | no | `true` | Apply migrations at daemon startup. |
-| `PROCESS_MANAGER_ALLOW_LOCAL_REPOS` | no | `false` | Permit local absolute Git paths (development). |
-| `PROCESS_MANAGER_TRUST_PROXY` | no | `false` | Trust proxy headers behind a known reverse proxy. |
-| `PROCESS_MANAGER_LOG_LEVEL` | no | `info` | pino level. |
-| `PROCESS_MANAGER_GIT_TIMEOUT_MS` | no | `300000` | Git operation timeout. |
-| `PROCESS_MANAGER_COMMAND_TIMEOUT_MS` | no | `1800000` | Install/build command timeout. |
-| `PROCESS_MANAGER_DEFAULT_STOP_TIMEOUT_MS` | no | `10000` | New projects' SIGTERM grace period. |
-| `PROCESS_MANAGER_LOG_RETENTION_DAYS` | no | `14` | Default log retention. |
-| `PROCESS_MANAGER_LOG_MAX_FILE_BYTES` | no | `10485760` | Rotate active log after this size. |
-| `PROCESS_MANAGER_LOG_MAX_FILES` | no | `5` | Rotated copies per stream. |
-| `PROCESS_MANAGER_METRICS_RETENTION_HOURS` | no | `72` | Resource sample retention. |
-| `PROCESS_MANAGER_WEB_DIST` | no | `apps/web/dist` | Optional built UI location. |
+| `SERVER_MANAGER_HOST` | no | `127.0.0.1` | API bind address. |
+| `SERVER_MANAGER_PORT` | no | `8787` | API port. |
+| `SERVER_MANAGER_DATABASE_URL` | **yes** | — | MySQL/MariaDB URL. |
+| `SERVER_MANAGER_DATABASE_SSL` | no | `false` | Enable TLS verification to MySQL. |
+| `SERVER_MANAGER_ADMIN_USERNAME` | no | `admin` | Operator username. |
+| `SERVER_MANAGER_ADMIN_PASSWORD_HASH` | **yes** | — | bcrypt hash from `npm run hash-password`. |
+| `SERVER_MANAGER_SESSION_SECRET` | **yes** | — | ≥32 chars; signs session cookies. |
+| `SERVER_MANAGER_ENCRYPTION_KEY` | **yes** | — | 64 hex chars / 32-byte base64; encrypts env vars. |
+| `SERVER_MANAGER_PROJECTS_ROOT` | no | `$HOME/Server` | Git projects clone here. Local projects may use any existing absolute directory. |
+| `SERVER_MANAGER_DATA_DIR` | no | `$HOME/.local/share/server-manager` | Logs, temp files, runtime data. |
+| `SERVER_MANAGER_SESSION_TTL_HOURS` | no | `168` | Login session lifetime. |
+| `SERVER_MANAGER_COOKIE_SECURE` | no | `false` | Set true when served over HTTPS. |
+| `SERVER_MANAGER_SHUTDOWN_MODE` | no | `preserve` | `preserve` or `stop` applications on daemon stop. |
+| `SERVER_MANAGER_AUTO_MIGRATE` | no | `true` | Apply migrations at daemon startup. |
+| `SERVER_MANAGER_ALLOW_LOCAL_REPOS` | no | `false` | Permit local absolute Git paths (development). |
+| `SERVER_MANAGER_TRUST_PROXY` | no | `false` | Trust proxy headers behind a known reverse proxy. |
+| `SERVER_MANAGER_LOG_LEVEL` | no | `info` | pino level. |
+| `SERVER_MANAGER_GIT_TIMEOUT_MS` | no | `300000` | Git operation timeout. |
+| `SERVER_MANAGER_COMMAND_TIMEOUT_MS` | no | `1800000` | Install/build command timeout. |
+| `SERVER_MANAGER_DEFAULT_STOP_TIMEOUT_MS` | no | `10000` | New projects' SIGTERM grace period. |
+| `SERVER_MANAGER_LOG_RETENTION_DAYS` | no | `14` | Default log retention. |
+| `SERVER_MANAGER_LOG_MAX_FILE_BYTES` | no | `10485760` | Rotate active log after this size. |
+| `SERVER_MANAGER_LOG_MAX_FILES` | no | `5` | Rotated copies per stream. |
+| `SERVER_MANAGER_METRICS_RETENTION_HOURS` | no | `72` | Resource sample retention. |
+| `SERVER_MANAGER_WEB_DIST` | no | `apps/web/dist` | Optional built UI location. |
 
 Operational log retention and auto-restart defaults can also be changed at runtime in **Settings**.
 
@@ -384,8 +384,8 @@ apps/web/src
 
 ## Reliability notes
 
-- A stored PID is never trusted on its own. Before any signal Process-manager verifies the Linux process
-  start-time tick, the process group leader, and both `PROCESS_MANAGER_PROJECT_ID` and `PROCESS_MANAGER_SESSION_ID`
+- A stored PID is never trusted on its own. Before any signal Server-manager verifies the Linux process
+  start-time tick, the process group leader, and both `SERVER_MANAGER_PROJECT_ID` and `SERVER_MANAGER_SESSION_ID`
   environment markers. Unverifiable processes are never signalled and are not automatically
   replaced while still alive.
 - Lifecycle actions are serialized through a process-wide async queue, with nested calls allowed so
@@ -394,7 +394,7 @@ apps/web/src
 - Log lines are capped, ANSI-stripped, and secret-redacted before leaving the daemon.
 - Application secrets are never returned by the API; the editor submits the mask to preserve
   unchanged values.
-- Installation directories must resolve inside `PROCESS_MANAGER_PROJECTS_ROOT`; symlink escapes and
+- Installation directories must resolve inside `SERVER_MANAGER_PROJECTS_ROOT`; symlink escapes and
   non-empty non-Git directories are rejected.
 
 ## Current limitations
@@ -404,7 +404,7 @@ apps/web/src
   machines processes run normally but are intentionally not adopted after a daemon restart.
 - Process metrics are Linux `/proc` based. On non-Linux development hosts they report zero.
 - No built-in TLS termination; use a reverse proxy.
-- Only commands split into argv are supported. Process-manager deliberately rejects `&&`, `;`, pipes,
+- Only commands split into argv are supported. Server-manager deliberately rejects `&&`, `;`, pipes,
   redirects, command substitution, and newlines. Put install/build/start work into separate commands
   or a script invoked without shell syntax.
 

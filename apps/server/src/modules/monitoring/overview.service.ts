@@ -1,4 +1,4 @@
-import type { DaemonInfo, OverviewResponse } from '@process-manager/shared';
+import type { DaemonInfo, OverviewResponse } from '@server-manager/shared';
 import { config } from '../../config.js';
 import { listRecentDeployments } from '../deployments/deployments.repository.js';
 import { toDeploymentDto } from '../../lib/format.js';

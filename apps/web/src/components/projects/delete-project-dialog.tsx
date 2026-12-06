@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
-import type { ProjectDto } from '@process-manager/shared';
+import type { ProjectDto } from '@server-manager/shared';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -59,7 +59,7 @@ export function DeleteProjectDialog({
             </div>
             <DialogTitle>Delete {project.name}?</DialogTitle>
             <DialogDescription>
-              The project is removed from Process-manager and its process is stopped. This action cannot be
+              The project is removed from Server-manager and its process is stopped. This action cannot be
               undone.
             </DialogDescription>
           </DialogHeader>

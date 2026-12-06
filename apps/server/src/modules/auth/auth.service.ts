@@ -13,7 +13,7 @@ import {
   touchAuthSession,
 } from './auth.repository.js';
 
-export const SESSION_COOKIE = 'process-manager_session';
+export const SESSION_COOKIE = 'server-manager_session';
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
 export class AuthService {

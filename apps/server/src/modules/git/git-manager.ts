@@ -5,7 +5,7 @@ import { safeChildEnv } from '../../lib/child-env.js';
 import { AppError, ValidationError, errorMessage } from '../../lib/errors.js';
 import { runProcess } from '../../lib/supervisor.js';
 import { normalizeBranch, validateProjectDirectory } from '../../lib/paths.js';
-import type { GitBranch, GitStatus } from '@process-manager/shared';
+import type { GitBranch, GitStatus } from '@server-manager/shared';
 
 export type GitLogFn = (stream: 'stdout' | 'stderr' | 'system', message: string) => void;
 
@@ -142,7 +142,7 @@ export class GitManager {
     const expected = normalizeRemote(repositoryUrl);
     if (actual !== expected) {
       throw new AppError(
-        `This directory is already a Git repository with a different origin (${actual}). Process-manager will not overwrite it.`,
+        `This directory is already a Git repository with a different origin (${actual}). Server-manager will not overwrite it.`,
         { statusCode: 409, code: 'git_origin_mismatch' },
       );
     }
@@ -174,7 +174,7 @@ export class GitManager {
       const files = await readdir(directory);
       if (files.length > 0) {
         throw new AppError(
-          `Install directory is not empty and is not a Git repository: ${directory}. Process-manager will not overwrite existing files.`,
+          `Install directory is not empty and is not a Git repository: ${directory}. Server-manager will not overwrite existing files.`,
           { statusCode: 409, code: 'directory_not_empty' },
         );
       }

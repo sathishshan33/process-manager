@@ -40,11 +40,11 @@ async function main(): Promise<void> {
         dataDir: config.dataDir,
         shutdownMode: config.shutdownMode,
       },
-      `Process-manager ${config.version} listening at http://${config.host}:${config.port}`,
+      `Server-manager ${config.version} listening at http://${config.host}:${config.port}`,
     );
     await initialize();
   } catch (error) {
-    logger.fatal({ err: error }, 'failed to start Process-manager');
+    logger.fatal({ err: error }, 'failed to start Server-manager');
     await shutdown('startup failure').catch(() => undefined);
     process.exit(1);
   }

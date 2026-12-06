@@ -7,7 +7,7 @@ import type {
   ProjectSourceType,
   RestartPolicy,
   RuntimeType,
-} from '@process-manager/shared';
+} from '@server-manager/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -172,7 +172,7 @@ export function ProjectForm({
         title="Source & location"
         description={
           values.sourceType === 'git'
-            ? 'Git projects clone into PROCESS_MANAGER_PROJECTS_ROOT and pull the selected branch on every deploy.'
+            ? 'Git projects clone into SERVER_MANAGER_PROJECTS_ROOT and pull the selected branch on every deploy.'
             : 'Local projects use an existing folder directly. Corral runs install/build/start commands but never clones, fetches, or pulls.'
         }
       >
@@ -265,10 +265,10 @@ export function ProjectForm({
                 value={values.branch}
                 onChange={(event) => update('branch', event.target.value)}
                 placeholder="main"
-                list="process-manager-branch-options"
+                list="server-manager-branch-options"
                 spellCheck={false}
               />
-              <datalist id="process-manager-branch-options">
+              <datalist id="server-manager-branch-options">
                 {branchOptions.map((branch) => (
                   <option key={branch.name} value={branch.name} />
                 ))}
@@ -283,7 +283,7 @@ export function ProjectForm({
           hint={
             values.sourceType === 'local'
               ? 'Absolute path to an existing folder'
-              : 'Inside PROCESS_MANAGER_PROJECTS_ROOT'
+              : 'Inside SERVER_MANAGER_PROJECTS_ROOT'
           }
         >
           <Input
@@ -431,7 +431,7 @@ export function ProjectForm({
 
       <SectionCard
         title="Process supervision"
-        description="Controls how Process-manager restarts the application after unexpected exits."
+        description="Controls how Server-manager restarts the application after unexpected exits."
       >
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Restart policy">
@@ -549,7 +549,7 @@ export function AddProjectDialog({
             Register a project
           </h2>
           <p className="mt-1 text-[12px] leading-5 text-subtle">
-            Process-manager will clone the repository on first deploy. Nothing is written until you deploy.
+            Server-manager will clone the repository on first deploy. Nothing is written until you deploy.
           </p>
         </div>
         <div className="max-h-[74vh] overflow-y-auto p-5">

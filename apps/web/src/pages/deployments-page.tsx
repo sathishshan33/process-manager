@@ -7,7 +7,7 @@ import {
   RotateCcw,
   Search,
 } from 'lucide-react';
-import type { DeploymentDto, DeploymentStatus } from '@process-manager/shared';
+import type { DeploymentDto, DeploymentStatus } from '@server-manager/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { DeploymentLogDialog } from '@/components/deployments/deployment-log-dialog';
 import { DeploymentStatusBadge } from '@/components/deployments/deployment-status';

@@ -16,8 +16,8 @@ describe('environment secret handling', () => {
     expect(decryptJson(encrypted)).toEqual(environment);
   });
 
-  it('rejects reserved Process-manager variables and invalid keys', () => {
-    expect(() => validateEnvironmentVariables({ PROCESS_MANAGER_SESSION_ID: 'nope' })).toThrow(
+  it('rejects reserved Server-manager variables and invalid keys', () => {
+    expect(() => validateEnvironmentVariables({ SERVER_MANAGER_SESSION_ID: 'nope' })).toThrow(
       ValidationError,
     );
     expect(() => validateEnvironmentVariables({ 'bad key': 'value' })).toThrow(ValidationError);

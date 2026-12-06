@@ -78,7 +78,7 @@ function NotFoundPage() {
       <div className="mt-8 font-mono text-[11px] text-subtle">HTTP 404</div>
       <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink">Page not found</h1>
       <p className="mt-2 max-w-sm text-[12px] leading-5 text-subtle">
-        The page you&apos;re looking for doesn&apos;t exist in Process-manager.
+        The page you&apos;re looking for doesn&apos;t exist in Server-manager.
       </p>
       <Button className="mt-6" asChild>
         <a href="/">Back to overview</a>

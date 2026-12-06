@@ -1,5 +1,5 @@
 {
-  "name": "@process-manager/server",
+  "name": "@server-manager/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
     "hash-password": "tsx src/scripts/hash-password.ts"
   },
   "dependencies": {
-    "@process-manager/shared": "*",
+    "@server-manager/shared": "*",
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.0",

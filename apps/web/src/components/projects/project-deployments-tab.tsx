@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Eye, GitCommitHorizontal, RotateCcw, Rocket } from 'lucide-react';
-import type { DeploymentDto, ProjectDto } from '@process-manager/shared';
+import type { DeploymentDto, ProjectDto } from '@server-manager/shared';
 import { DeployDialog } from '@/components/projects/deploy-dialog';
 import { DeploymentLogDialog } from '@/components/deployments/deployment-log-dialog';
 import { DeploymentStatusBadge } from '@/components/deployments/deployment-status';

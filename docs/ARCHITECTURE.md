@@ -1,11 +1,11 @@
 # Architecture
 
-Process-manager is deliberately a **single-daemon supervisor**. There is one systemd user service. Projects do
+Server-manager is deliberately a **single-daemon supervisor**. There is one systemd user service. Projects do
 not get their own units and are not containers.
 
 ```text
-process-manager.service (user systemd)
-└── Process-manager daemon
+server-manager.service (user systemd)
+└── Server-manager daemon
     ├── Fastify API + auth
     ├── WebSocket hub
     ├── GitManager
@@ -41,29 +41,29 @@ Read endpoints are not serialized and remain responsive while a build runs.
 
 ## Process identity and safe signalling
 
-A PID is never considered proof of ownership. For every process Process-manager records:
+A PID is never considered proof of ownership. For every process Server-manager records:
 
 - PID.
 - Linux `/proc/<pid>/stat` **start time tick** (field 22).
 - Process group ID (the detached child is its own group leader).
-- Runtime session UUID (`PROCESS_MANAGER_SESSION_ID` in the child environment).
-- Project ID (`PROCESS_MANAGER_PROJECT_ID`).
+- Runtime session UUID (`SERVER_MANAGER_SESSION_ID` in the child environment).
+- Project ID (`SERVER_MANAGER_PROJECT_ID`).
 
-Before any signal, and before adoption after a daemon restart, Process-manager verifies all of them:
+Before any signal, and before adoption after a daemon restart, Server-manager verifies all of them:
 
 1. `kill(pid, 0)` confirms liveness.
 2. `/proc/<pid>/stat` is parsed for state, start tick, and process group.
 3. Start tick must equal the stored tick (defends against PID reuse).
 4. The process group ID must still equal the PID.
 5. `/proc/<pid>/environ` must contain the expected session UUID, project ID, and
-   `PROCESS_MANAGER_MANAGED=1`.
+   `SERVER_MANAGER_MANAGED=1`.
 
 If any check fails, no signal is sent. The UI surfaces a `crashed`/lost state rather than pretending
-the process was stopped. If an unverifiable process is still alive during boot, Process-manager refuses to
+the process was stopped. If an unverifiable process is still alive during boot, Server-manager refuses to
 start a duplicate for that project.
 
 On Linux, signals go to the **process group** (`-pid`) so application subprocesses are included.
-On non-Linux dev machines Process-manager can manage processes it spawned through the direct child handle, but
+On non-Linux dev machines Server-manager can manage processes it spawned through the direct child handle, but
 it does not adopt processes after a daemon restart.
 
 ## Detached applications and adoption
@@ -109,7 +109,7 @@ children as part of a service restart.
 A project has a source type:
 
 - **git** — Corral owns the checkout. The installation directory must be inside
-  `PROCESS_MANAGER_PROJECTS_ROOT`; deploy verifies the origin, fetches, checks out a branch or
+  `SERVER_MANAGER_PROJECTS_ROOT`; deploy verifies the origin, fetches, checks out a branch or
   historical commit, and fast-forwards.
 - **local** — Corral points at an existing absolute directory anywhere on the host. It validates the
   folder, runs install/build commands in place, then restarts the process. It never clones, fetches,
@@ -159,7 +159,7 @@ project, streamed line-by-line, redacted, and capped at 2 MiB in MySQL.
 ## Logs
 
 - `stdout`, `stderr`, and supervisor/system events are separate streams.
-- Disk paths: `$PROCESS_MANAGER_DATA_DIR/logs/<project>/<session>.<stream>.log`.
+- Disk paths: `$SERVER_MANAGER_DATA_DIR/logs/<project>/<session>.<stream>.log`.
 - The manager tails files with incremental reads; partial lines are flushed after inactivity.
 - Lines are ANSI-stripped, environment-secret-redacted, and capped at 16 KiB.
 - Persistence to MySQL is batched, with a bounded queue.
@@ -207,7 +207,7 @@ status, auth expiry, and resource history.
 - Commands are argv arrays. Shell metacharacters are rejected, so users cannot smuggle a shell.
 - Git child environments are allowlisted and never include the manager's secrets.
 - Application/spawn environments are allowlisted plus the project's own decrypted variables.
-- Installation directories are confined to `PROCESS_MANAGER_PROJECTS_ROOT`, symlink escapes are rejected,
+- Installation directories are confined to `SERVER_MANAGER_PROJECTS_ROOT`, symlink escapes are rejected,
   and deletion requires typed confirmation.
 - Arbitrary authenticated operators can still define commands that run as their Unix user — this is
   a personal single-user manager, not a sandbox for untrusted tenants.

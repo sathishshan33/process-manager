@@ -1,4 +1,4 @@
-import type { DeploymentStatus } from '@process-manager/shared';
+import type { DeploymentStatus } from '@server-manager/shared';
 import { cn } from '@/lib/utils';
 
 const META: Record<DeploymentStatus, { label: string; className: string; dot: string }> = {

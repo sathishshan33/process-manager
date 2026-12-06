@@ -22,7 +22,7 @@ export function parseCommand(raw: string, label = 'command'): ParsedCommand {
 
   if (SHELL_METACHARACTERS.test(trimmed)) {
     throw new ValidationError(
-      `${label} contains shell metacharacters. Process-manager runs commands without a shell; remove ; & | < > \` $() or newlines and use separate fields where needed.`,
+      `${label} contains shell metacharacters. Server-manager runs commands without a shell; remove ; & | < > \` $() or newlines and use separate fields where needed.`,
     );
   }
 

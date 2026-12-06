@@ -9,7 +9,7 @@ import {
   Square,
   UploadCloud,
 } from 'lucide-react';
-import type { ProjectDto } from '@process-manager/shared';
+import type { ProjectDto } from '@server-manager/shared';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

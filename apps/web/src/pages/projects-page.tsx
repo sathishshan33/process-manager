@@ -10,7 +10,7 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react';
-import type { ProjectDto } from '@process-manager/shared';
+import type { ProjectDto } from '@server-manager/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { AddProjectDialog } from '@/components/projects/project-form';
 import { ProjectActions } from '@/components/projects/project-actions';
@@ -68,7 +68,7 @@ export function ProjectsPage() {
       <PageHeader
         eyebrow="Inventory"
         title="Projects"
-        description="Every application is a child process of the Process-manager daemon. Register repositories, deploy them, and manage their lifecycle here."
+        description="Every application is a child process of the Server-manager daemon. Register repositories, deploy them, and manage their lifecycle here."
         actions={
           <AddProjectDialog
             trigger={
@@ -145,7 +145,7 @@ export function ProjectsPage() {
             }
             description={
               list.length === 0
-                ? 'Register a Git repository and Process-manager will take care of cloning, building, and process supervision.'
+                ? 'Register a Git repository and Server-manager will take care of cloning, building, and process supervision.'
                 : 'Try changing the filter or search query.'
             }
             action={

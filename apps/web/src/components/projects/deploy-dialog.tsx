@@ -8,7 +8,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
-import type { DeployRequest, ProjectDto } from '@process-manager/shared';
+import type { DeployRequest, ProjectDto } from '@server-manager/shared';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -194,7 +194,7 @@ export function DeployDialog({
                   <div className="flex gap-2 rounded-md border border-warning/20 bg-warning/[0.06] px-3 py-2.5 text-[11px] leading-5 text-warning/90">
                     <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     Local commits aren&apos;t deleted, but tracked uncommitted changes will be
-                    overwritten. Process-manager will never remove untracked files automatically.
+                    overwritten. Server-manager will never remove untracked files automatically.
                   </div>
                 ) : null}
               </div>

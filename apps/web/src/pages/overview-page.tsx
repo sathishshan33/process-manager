@@ -18,7 +18,7 @@ import {
   TriangleAlert,
   Zap,
 } from 'lucide-react';
-import type { ProjectDto } from '@process-manager/shared';
+import type { ProjectDto } from '@server-manager/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { AddProjectDialog } from '@/components/projects/project-form';
 import { ProjectActions } from '@/components/projects/project-actions';
@@ -238,7 +238,7 @@ export function OverviewPage() {
             <EmptyState
               icon={Boxes}
               title="No projects yet"
-              description="Register a Git repository and Process-manager will clone, build and supervise it as a child process."
+              description="Register a Git repository and Server-manager will clone, build and supervise it as a child process."
               action={
                 <AddProjectDialog
                   trigger={

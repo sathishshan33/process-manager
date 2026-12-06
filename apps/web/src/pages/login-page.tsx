@@ -166,8 +166,8 @@ export function LoginPage() {
             <div className="mt-6 flex items-start gap-2 rounded-md border border-line/70 bg-white/[0.015] px-3 py-2.5">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-subtle" />
               <p className="text-[10px] leading-4 text-subtle">
-                Bound to localhost. For remote access, put Process-manager behind an authenticated HTTPS
-                reverse proxy and set <span className="font-mono">PROCESS_MANAGER_COOKIE_SECURE=true</span>.
+                Bound to localhost. For remote access, put Server-manager behind an authenticated HTTPS
+                reverse proxy and set <span className="font-mono">SERVER_MANAGER_COOKIE_SECURE=true</span>.
               </p>
             </div>
           </div>

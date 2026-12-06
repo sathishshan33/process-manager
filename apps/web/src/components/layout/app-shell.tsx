@@ -182,7 +182,7 @@ export function AppShell() {
     setMobileOpen(false);
   }, [location.pathname]);
 
-  const title = TITLES.find((entry) => entry.match.test(location.pathname))?.label ?? 'Process-manager';
+  const title = TITLES.find((entry) => entry.match.test(location.pathname))?.label ?? 'Server-manager';
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -223,7 +223,7 @@ export function AppShell() {
               <Menu className="h-4 w-4" />
             </Button>
             <div className="flex items-center gap-1.5 text-[11px] text-subtle">
-              <span className="hidden sm:inline">Process-manager</span>
+              <span className="hidden sm:inline">Server-manager</span>
               <ChevronRight className="hidden h-3 w-3 sm:inline" />
               <span className="text-muted">{title}</span>
             </div>

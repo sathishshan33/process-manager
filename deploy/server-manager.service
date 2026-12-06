@@ -1,21 +1,21 @@
 [Unit]
-Description=Process-manager — self-hosted application supervisor
-Documentation=file:///home/sathishshan/MyDisk/Server/process-manager/README.md
+Description=Server-manager — self-hosted application supervisor
+Documentation=file:///home/sathishshan/MyDisk/Server/server-manager/README.md
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/sathishshan/MyDisk/Server/process-manager
-EnvironmentFile=-/home/sathishshan/MyDisk/Server/process-manager/.env
+WorkingDirectory=/home/sathishshan/MyDisk/Server/server-manager
+EnvironmentFile=-/home/sathishshan/MyDisk/Server/server-manager/.env
 Environment=NODE_ENV=production
 Environment=HOME=/home/sathishshan
 Environment=PATH=/home/sathishshan/.nvm/versions/node/v26.13.1/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/sathishshan/.nvm/versions/node/v26.13.1/bin/node /home/sathishshan/MyDisk/Server/process-manager/apps/server/dist/index.js
+ExecStart=/home/sathishshan/.nvm/versions/node/v26.13.1/bin/node /home/sathishshan/MyDisk/Server/server-manager/apps/server/dist/index.js
 
 # Applications are detached children and are adopted by the next daemon start.
 # KillMode=process ensures a manager restart does not take every application down
-# with it. Process-manager itself applies the configured stop policy and timeouts.
+# with it. Server-manager itself applies the configured stop policy and timeouts.
 KillMode=process
 Restart=on-failure
 RestartSec=3

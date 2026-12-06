@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises';
 import { openSync, closeSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import type { LogEntry, LogType, ManagerSettings } from '@process-manager/shared';
+import type { LogEntry, LogType, ManagerSettings } from '@server-manager/shared';
 import { config } from '../../config.js';
 import { redactSecrets } from '../../lib/crypto.js';
 import { events } from '../../lib/events.js';
@@ -189,7 +189,7 @@ export class LogManager {
         if (!stream.handle) stream.handle = await open(stream.filePath, 'r');
         const info = await stat(stream.filePath);
         if (info.size < stream.offset) {
-          // Truncated outside Process-manager (e.g. logrotate copytruncate).
+          // Truncated outside Server-manager (e.g. logrotate copytruncate).
           stream.offset = 0;
           stream.buffer = '';
         }

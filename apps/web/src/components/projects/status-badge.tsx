@@ -1,4 +1,4 @@
-import type { ProjectStatus } from '@process-manager/shared';
+import type { ProjectStatus } from '@server-manager/shared';
 import { cn, STATUS_META } from '@/lib/utils';
 
 export function StatusBadge({

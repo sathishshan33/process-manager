@@ -1,4 +1,4 @@
-import type { RuntimeType } from '@process-manager/shared';
+import type { RuntimeType } from '@server-manager/shared';
 import { RUNTIME_META, cn } from '@/lib/utils';
 
 const RUNTIME_GLYPHS: Record<RuntimeType, string> = {

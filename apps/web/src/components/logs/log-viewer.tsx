@@ -11,7 +11,7 @@ import {
   Search,
   TerminalSquare,
 } from 'lucide-react';
-import type { LogEntry, LogType } from '@process-manager/shared';
+import type { LogEntry, LogType } from '@server-manager/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

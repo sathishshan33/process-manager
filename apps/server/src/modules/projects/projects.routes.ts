@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { LogType, ProjectUpdateInput } from '@process-manager/shared';
+import type { LogType, ProjectUpdateInput } from '@server-manager/shared';
 import { parseInput, parseLogTypes } from '../../lib/http.js';
 import { NotFoundError } from '../../lib/errors.js';
 import { toDeploymentDto } from '../../lib/format.js';

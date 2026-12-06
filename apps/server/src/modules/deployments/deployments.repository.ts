@@ -1,7 +1,7 @@
 import { desc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { deployments, projects, type DeploymentRow } from '../../db/schema.js';
-import type { DeploymentStatus } from '@process-manager/shared';
+import type { DeploymentStatus } from '@server-manager/shared';
 
 export async function insertDeployment(row: {
   id: string;

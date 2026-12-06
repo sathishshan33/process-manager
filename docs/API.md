@@ -1,9 +1,9 @@
-# Process-manager HTTP & WebSocket API
+# Server-manager HTTP & WebSocket API
 
 Base URL: `http://127.0.0.1:8787`
 
 All `/api/*` responses are JSON except the log download endpoint. Protected routes require the
-`process-manager_session` cookie created by `POST /api/auth/login`. Mutating requests with a cross-host
+`server-manager_session` cookie created by `POST /api/auth/login`. Mutating requests with a cross-host
 `Origin` header are rejected with `403`.
 
 Errors use one shape:
@@ -67,7 +67,7 @@ curl -b cookies.txt http://127.0.0.1:8787/api/overview
 Public liveness probe.
 
 ```json
-{ "status": "ok", "name": "Process-manager", "version": "0.1.0", "uptimeSeconds": 42 }
+{ "status": "ok", "name": "Server-manager", "version": "0.1.0", "uptimeSeconds": 42 }
 ```
 
 ### `GET /api/overview`
@@ -196,7 +196,7 @@ stored value.
 ```
 
 `sourceType` is `git` (default) or `local`. For `git`, `repositoryUrl` and `branch` are required and
-the install directory must be inside `PROCESS_MANAGER_PROJECTS_ROOT`. For `local`, point
+the install directory must be inside `SERVER_MANAGER_PROJECTS_ROOT`. For `local`, point
 `installDirectory` at an existing absolute directory anywhere on the host; Git fields are ignored.
 `runtimeType` is one of `node | python | bun | other`. Returns `201` with the project.
 
@@ -218,7 +218,7 @@ Request body:
 { "deleteDirectory": false, "confirmName": "My API" }
 ```
 
-`confirmName` must exactly equal the project name when `deleteDirectory` is true. Process-manager stops the
+`confirmName` must exactly equal the project name when `deleteDirectory` is true. Server-manager stops the
 application, validates the directory is still inside the projects root, and only then removes files.
 Returns `{ "ok": true }`.
 
@@ -346,7 +346,7 @@ has `projectName` when the project still exists.
 Log files are stored at:
 
 ```text
-$PROCESS_MANAGER_DATA_DIR/logs/<project-id>/<session-uuid>.{stdout,stderr,system}.log
+$SERVER_MANAGER_DATA_DIR/logs/<project-id>/<session-uuid>.{stdout,stderr,system}.log
 ```
 
 Rotated copies use `.1`, `.2`, etc. Rotation is copy-truncate so child file descriptors remain valid.

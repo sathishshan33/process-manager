@@ -24,7 +24,7 @@ export function isPathInside(child: string, parent: string): boolean {
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
-/** Normalize a project directory and reject anything outside PROCESS_MANAGER_PROJECTS_ROOT. */
+/** Normalize a project directory and reject anything outside SERVER_MANAGER_PROJECTS_ROOT. */
 export async function validateProjectDirectory(input: string): Promise<string> {
   if (!input || !input.trim()) throw new ValidationError('Installation directory is required');
   if (input.includes('\0')) throw new ValidationError('Installation directory is invalid');
@@ -35,7 +35,7 @@ export async function validateProjectDirectory(input: string): Promise<string> {
 
   if (!isPathInside(target, root)) {
     throw new ValidationError(
-      `Installation directory must be inside ${root}. Process-manager refuses to manage files outside its projects root.`,
+      `Installation directory must be inside ${root}. Server-manager refuses to manage files outside its projects root.`,
     );
   }
 
@@ -132,7 +132,7 @@ export async function assertSafeLocalDeletion(input: string): Promise<void> {
     const resolved = path.resolve(protectedPath);
     if (real === resolved || isPathInside(resolved, real)) {
       throw new ValidationError(
-        `Refusing to delete ${real} because it contains Process-manager's own files at ${resolved}`,
+        `Refusing to delete ${real} because it contains Server-manager's own files at ${resolved}`,
       );
     }
   }

@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { projectLogs, projects } from '../../db/schema.js';
-import type { LogType } from '@process-manager/shared';
+import type { LogType } from '@server-manager/shared';
 
 export interface NewLog {
   projectId: string;

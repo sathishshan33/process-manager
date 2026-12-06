@@ -14,8 +14,8 @@ describe('path and input safety', () => {
     expect(isPathInside('/root/Servers/app', '/root/Server')).toBe(false);
   });
 
-  it('rejects directories outside PROCESS_MANAGER_PROJECTS_ROOT', async () => {
-    await expect(validateProjectDirectory(path.join(os.homedir(), 'outside-process-manager'))).rejects.toThrow(
+  it('rejects directories outside SERVER_MANAGER_PROJECTS_ROOT', async () => {
+    await expect(validateProjectDirectory(path.join(os.homedir(), 'outside-server-manager'))).rejects.toThrow(
       ValidationError,
     );
   });
@@ -30,7 +30,7 @@ describe('path and input safety', () => {
   it('rejects symlink escapes', async () => {
     await mkdir(config.projectsRoot, { recursive: true });
     const root = await mkdtemp(path.join(config.projectsRoot, 'link-'));
-    const outside = await mkdtemp(path.join(os.tmpdir(), 'process-manager-outside-'));
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'server-manager-outside-'));
     const link = path.join(root, 'escape');
     await symlink(outside, link, 'junction');
     await expect(validateProjectDirectory(path.join(link, 'app'))).rejects.toThrow(ValidationError);
@@ -40,7 +40,7 @@ describe('path and input safety', () => {
     expect(() => normalizeBranch('-danger')).toThrow(ValidationError);
     expect(() => normalizeBranch('main..backup')).toThrow(ValidationError);
     expect(() => normalizeBranch('main with space')).toThrow(ValidationError);
-    expect(normalizeBranch('feature/process-manager-1')).toBe('feature/process-manager-1');
+    expect(normalizeBranch('feature/server-manager-1')).toBe('feature/server-manager-1');
   });
 
   it('validates ports', () => {

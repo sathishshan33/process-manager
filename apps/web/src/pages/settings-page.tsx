@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   Timer,
 } from 'lucide-react';
-import type { ManagerSettings } from '@process-manager/shared';
+import type { ManagerSettings } from '@server-manager/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,7 +70,7 @@ export function SettingsPage() {
             <CardHeader className="border-b border-line/70 pb-3.5">
               <CardTitle>Log retention &amp; rotation</CardTitle>
               <p className="mt-0.5 text-[10.5px] leading-5 text-subtle">
-                Application logs live on disk and are indexed in MySQL. Process-manager rotates active files
+                Application logs live on disk and are indexed in MySQL. Server-manager rotates active files
                 with copy-truncate so running processes keep their append handles.
               </p>
             </CardHeader>
@@ -336,7 +336,7 @@ export function SettingsPage() {
           </Card>
 
           <div className="rounded-lg border border-line/70 bg-panel/40 p-4">
-            <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-subtle">Process-manager</div>
+            <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-subtle">Server-manager</div>
             <p className="mt-2 text-[10.5px] leading-5 text-subtle">
               A self-hosted Git deployment and process manager. One systemd user service, one
               daemon, many supervised applications.
