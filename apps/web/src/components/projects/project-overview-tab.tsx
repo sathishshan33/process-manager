@@ -3,6 +3,7 @@ import {
   Clock3,
   Cpu,
   FolderOpen,
+  Gauge,
   GitBranch,
   GitCommitHorizontal,
   MemoryStick,
@@ -10,12 +11,12 @@ import {
   ServerCog,
   Terminal,
 } from 'lucide-react';
-import type { ProjectDto } from '@server-manager/shared';
+import { effectiveCpuQuotaPercent, type ProjectDto } from '@server-manager/shared';
 import { ProjectActions } from '@/components/projects/project-actions';
 import { DeploymentStatusBadge } from '@/components/deployments/deployment-status';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useProjectDeployments } from '@/hooks/use-queries';
+import { useProjectDeployments, useResourceControl } from '@/hooks/use-queries';
 import {
   compactHash,
   formatBytes,
@@ -33,7 +34,15 @@ export function ProjectOverviewTab({
   onTabChange: (tab: string) => void;
 }) {
   const deployments = useProjectDeployments(project.id);
+  const resourceControl = useResourceControl();
   const runtime = project.runtime;
+  const limits = project.resourceLimits;
+  const applied = runtime.limits;
+  const cpuQuota = effectiveCpuQuotaPercent(limits);
+  const limitsPending =
+    runtime.status === 'running' &&
+    ((cpuQuota ?? null) !== (applied?.cpuQuotaPercent ?? null) ||
+      (limits?.memoryMaxBytes ?? null) !== (applied?.memoryMaxBytes ?? null));
 
   const cards = [
     {
@@ -43,8 +52,21 @@ export function ProjectOverviewTab({
       sub: runtime.autoRestartScheduled ? 'restart scheduled' : runtime.lastExitSignal ?? 'process state',
     },
     { label: 'PID', value: runtime.pid ?? '-', icon: ServerCog, sub: runtime.sessionId ? 'managed child' : 'no process' },
-    { label: 'CPU', value: formatCpu(runtime.cpuPercent), icon: Cpu, sub: `${runtime.processCount} processes` },
-    { label: 'Memory', value: formatBytes(runtime.memoryBytes), icon: MemoryStick, sub: 'resident set size' },
+    {
+      label: 'CPU',
+      value: formatCpu(runtime.cpuPercent),
+      icon: Cpu,
+      sub: cpuQuota === null ? `${runtime.processCount} processes` : `of ${cpuQuota}% cap`,
+    },
+    {
+      label: 'Memory',
+      value: formatBytes(runtime.memoryBytes),
+      icon: MemoryStick,
+      sub:
+        limits?.memoryMaxBytes != null
+          ? `of ${formatBytes(limits.memoryMaxBytes)} cap`
+          : 'resident set size',
+    },
     { label: 'Uptime', value: formatUptime(runtime.uptimeSeconds), icon: Clock3, sub: `${runtime.restartCount} restarts` },
   ];
 
@@ -113,6 +135,83 @@ export function ProjectOverviewTab({
                   {project.startCommand}
                 </code>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-line/70 pb-3.5">
+              <CardTitle>Resource limits</CardTitle>
+              {limits ? (
+                <span className="rounded border border-line px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.05em] text-subtle">
+                  {applied ? 'enforced' : 'not enforced'}
+                </span>
+              ) : null}
+            </CardHeader>
+            <CardContent className="space-y-3 p-4">
+              {limits ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <InfoPair
+                      label="CPU budget"
+                      value={cpuQuota === null ? 'Unlimited' : `${cpuQuota}%`}
+                    />
+                    <InfoPair
+                      label="Memory cap"
+                      value={
+                        limits.memoryMaxBytes == null
+                          ? 'Unlimited'
+                          : formatBytes(limits.memoryMaxBytes)
+                      }
+                    />
+                    <InfoPair
+                      label="Cores × ceiling"
+                      value={
+                        cpuQuota === null
+                          ? '-'
+                          : `${limits.cpuCores} × ${limits.cpuPerCorePercent ?? 100}%`
+                      }
+                    />
+                    <InfoPair
+                      label="Applied to process"
+                      value={
+                        applied
+                          ? `${applied.cpuQuotaPercent ?? '—'}% CPU${
+                              applied.memoryMaxBytes
+                                ? ` · ${formatBytes(applied.memoryMaxBytes)}`
+                                : ''
+                            }`
+                          : 'Not enforced'
+                      }
+                    />
+                  </div>
+                  {limitsPending ? (
+                    <p className="rounded border border-warning/25 bg-warning/[0.05] px-2.5 py-1.5 text-[10px] text-warning">
+                      Saved limits differ from the running process. Restart or deploy to apply them.
+                    </p>
+                  ) : null}
+                  {resourceControl.data?.available === false ? (
+                    <p className="flex items-start gap-1.5 text-[10px] leading-4 text-warning/90">
+                      <Gauge className="mt-0.5 h-3 w-3 shrink-0" />
+                      Not enforced: {resourceControl.data.reason}.
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[11px] text-subtle">No CPU or memory limit configured.</p>
+                    <Button variant="outline" size="sm" onClick={() => onTabChange('configuration')}>
+                      Set limits
+                    </Button>
+                  </div>
+                  {limitsPending ? (
+                    <p className="rounded border border-warning/25 bg-warning/[0.05] px-2.5 py-1.5 text-[10px] text-warning">
+                      The running process still has the previous cgroup limit. Restart or deploy to
+                      remove it.
+                    </p>
+                  ) : null}
+                </div>
+              )}
             </CardContent>
           </Card>
 

@@ -11,4 +11,14 @@ export async function registerSystemRoutes(app: FastifyInstance): Promise<void> 
     },
     async () => getSystemDetails(),
   );
+
+  // Whether hard CPU/memory limits can be enforced on this host.
+  app.get(
+    '/api/system/resource-control',
+    {
+      preHandler: requireAuth,
+      config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+    },
+    async () => app.resourceControl.getStatus(),
+  );
 }

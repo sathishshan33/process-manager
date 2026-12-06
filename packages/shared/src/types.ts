@@ -33,6 +33,55 @@ export const DEPLOYMENT_STATUSES = [
 ] as const;
 export type DeploymentStatus = (typeof DEPLOYMENT_STATUSES)[number];
 
+/** Hard bounds for per-project resource limits. Enforced by the API and the UI. */
+export const RESOURCE_LIMIT_BOUNDS = {
+  /** Maximum number of CPU cores a single project may be granted. */
+  maxCpuCores: 128,
+  /** Smallest accepted CPU core count. */
+  minCpuCores: 0.1,
+  /** Smallest accepted memory limit. */
+  minMemoryBytes: 16 * 1024 * 1024,
+  /** Largest accepted memory limit (1 TiB). */
+  maxMemoryBytes: 1024 * 1024 * 1024 * 1024,
+} as const;
+
+/**
+ * Configured hard limits for one project. `null` means "no limit".
+ *
+ * cgroup v2 can only express a single CPU quota, so `cpuCores` and
+ * `cpuPerCorePercent` combine into one budget: 2 cores at 80% each is a 160%
+ * total CPU quota (160000us per 100000us period).
+ */
+export interface ResourceLimits {
+  cpuCores: number | null;
+  cpuPerCorePercent: number | null;
+  memoryMaxBytes: number | null;
+}
+
+/** Input accepted by the API for resource limits. */
+export interface ResourceLimitInput {
+  cpuCores?: number | null;
+  cpuPerCorePercent?: number | null;
+  memoryMaxBytes?: number | null;
+}
+
+/** Limits as actually applied to a running process, read back from the kernel. */
+export interface AppliedResourceLimits {
+  /** Total CPU budget in percent, where 100 is one full core. */
+  cpuQuotaPercent: number | null;
+  memoryMaxBytes: number | null;
+}
+
+export type ResourceControlMechanism = 'cgroup2' | 'none';
+
+export interface ResourceControlStatus {
+  available: boolean;
+  mechanism: ResourceControlMechanism;
+  reason: string | null;
+  /** Absolute cgroup v2 path used for application limits, when available. */
+  basePath: string | null;
+}
+
 export const PROCESS_STATUSES = [
   'starting',
   'running',
@@ -67,6 +116,8 @@ export interface ProjectDto {
   restartDelayMs: number;
   stopTimeoutMs: number;
   installOnDeploy: boolean;
+  /** Configured limits; `null` when the project is unlimited. */
+  resourceLimits: ResourceLimits | null;
   lastCommitHash: string | null;
   lastCommitMessage: string | null;
   lastDeployedAt: string | null;
@@ -88,6 +139,8 @@ export interface ProjectRuntime {
   lastExitCode: number | null;
   lastExitSignal: string | null;
   autoRestartScheduled: boolean;
+  /** Limits the running process is actually subject to; `null` when unlimited or not enforced. */
+  limits: AppliedResourceLimits | null;
 }
 
 export interface DiskUsage {
@@ -312,6 +365,7 @@ export interface ProjectCreateInput {
   restartDelayMs?: number;
   stopTimeoutMs?: number;
   installOnDeploy?: boolean;
+  resourceLimits?: ResourceLimitInput | null;
 }
 
 export type ProjectUpdateInput = Partial<Omit<ProjectCreateInput, 'sourceType'>>;
@@ -476,4 +530,22 @@ export interface ApiErrorBody {
     message: string;
     details?: unknown;
   };
+}
+
+/** Total CPU budget in percent (100 = one full core). */
+export function effectiveCpuQuotaPercent(
+  limits: ResourceLimits | null | undefined,
+): number | null {
+  if (!limits || limits.cpuCores === null) return null;
+  const perCore = limits.cpuPerCorePercent ?? 100;
+  return Math.round(limits.cpuCores * perCore * 10) / 10;
+}
+
+/** CPU quota in microseconds per 100ms period, as written to cgroup `cpu.max`. */
+export function effectiveCpuQuotaMicros(
+  limits: ResourceLimits | null | undefined,
+): number | null {
+  const percent = effectiveCpuQuotaPercent(limits);
+  // The kernel rejects cpu.max quotas below 1000us (1% of one core).
+  return percent === null ? null : Math.max(1000, Math.round(percent * 1000));
 }

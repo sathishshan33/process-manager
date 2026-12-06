@@ -82,3 +82,11 @@ export function useGitBranches(id: string | undefined, enabled = true) {
 export function useManagerSettings() {
   return useQuery({ queryKey: ['settings'], queryFn: api.settings.get });
 }
+
+export function useResourceControl() {
+  return useQuery({
+    queryKey: ['resource-control'],
+    queryFn: api.resourceControl,
+    staleTime: 60_000,
+  });
+}

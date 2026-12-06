@@ -132,6 +132,23 @@ per-core CPU usage, CPU model and temperatures, memory statistics and RAM temper
 connected disks with usage and drive temperatures, local time/timezone, uptime, load average, and
 DMI hardware identity.
 
+### `GET /api/system/resource-control`
+
+Requires auth. Reports whether hard per-project limits can be enforced on this host:
+
+```json
+{
+  "available": true,
+  "mechanism": "cgroup2",
+  "reason": null,
+  "basePath": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/server-manager.service"
+}
+```
+
+When `available` is `false`, limits are still stored but the daemon cannot apply them; `reason`
+explains why (non-Linux host, `SERVER_MANAGER_RESOURCE_LIMITS=off`, or a unit without cgroup
+delegation).
+
 ---
 
 ## Projects
@@ -161,6 +178,11 @@ Returns an array of `Project` objects.
   "restartDelayMs": 2000,
   "stopTimeoutMs": 10000,
   "installOnDeploy": true,
+  "resourceLimits": {
+    "cpuCores": 2,
+    "cpuPerCorePercent": 80,
+    "memoryMaxBytes": 536870912
+  },
   "lastCommitHash": "abc123…",
   "lastCommitMessage": "feat: …",
   "lastDeployedAt": "2026-01-01T00:00:00.000Z",
@@ -178,10 +200,15 @@ Returns an array of `Project` objects.
     "restartCount": 0,
     "lastExitCode": null,
     "lastExitSignal": null,
-    "autoRestartScheduled": false
+    "autoRestartScheduled": false,
+    "limits": { "cpuQuotaPercent": 160, "memoryMaxBytes": 536870912 }
   }
 }
 ```
+
+`runtime.limits` describes what the running process is actually subject to, read back from its
+cgroup. It is `null` when no limit is enforced; compare it with `resourceLimits` to detect a saved
+change that needs a restart.
 
 Environment values are **always masked**. Submit `••••••••` for an existing key to preserve its
 stored value.
@@ -205,9 +232,21 @@ stored value.
   "maxRestarts": 5,
   "restartDelayMs": 2000,
   "stopTimeoutMs": 10000,
-  "installOnDeploy": true
+  "installOnDeploy": true,
+  "resourceLimits": {
+    "cpuCores": 2,
+    "cpuPerCorePercent": 80,
+    "memoryMaxBytes": 536870912
+  }
 }
 ```
+
+`resourceLimits` is optional and may be `null` for no limit. `cpuCores` is a decimal "core budget"
+(0.1–128), `cpuPerCorePercent` is a whole-number ceiling per core (1–100, default 100 when cores are
+set), and `memoryMaxBytes` must be between 16 MB and 1 TB. The effective CPU quota is
+`cpuCores × cpuPerCorePercent` percent, applied as one cgroup v2 `cpu.max` budget — the kernel does
+not pin specific cores. Limits apply the next time the process starts, including deploys and
+restarts.
 
 `sourceType` is `git` (default) or `local`. For `git`, `repositoryUrl` and `branch` are required and
 the install directory must be inside `SERVER_MANAGER_PROJECTS_ROOT`. For `local`, point
@@ -222,7 +261,7 @@ Returns one project. `404` if missing.
 
 Any subset of the create fields except `sourceType`, which is fixed at creation. Environment values
 are merged with the existing encrypted secret map. Changing `installDirectory` while the app is
-running is rejected. Returns the project.
+running is rejected. Sending `"resourceLimits": null` removes all limits. Returns the project.
 
 ### `DELETE /api/projects/:id`
 

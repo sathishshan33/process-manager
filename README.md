@@ -111,6 +111,24 @@ deployment pipeline.
 - Detects unexpected exits, records crash state, and retries safely.
 - Daemon startup either adopts verified running processes or starts desired-running projects.
 
+### Resource limits
+
+- Give any project a hard CPU budget and a hard memory ceiling in its **Configuration** tab, under
+  **Resource limits**.
+- **CPU cores** (fractional, 0.1–128) and **max usage per core** (1–100%) combine into one quota:
+  2 cores at 80% is a 160% CPU budget. The kernel applies this as a cgroup v2 `cpu.max` quota; it
+  does not pin the process to specific cores.
+- A **memory limit** is written to `memory.max`, with swap denied (`memory.swap.max=0`) so the cap
+  cannot be evaded. Exceeding it triggers the kernel OOM killer; the project's restart policy then
+  decides whether it comes back.
+- Limits apply the next time the process starts. Deploys and restarts inherit them. When a saved
+  change is not active yet, the project page says so and asks for a restart.
+- Enforcement requires Linux cgroup v2 and a delegated systemd unit.
+  `deploy/server-manager.service` ships with `Delegate=yes` and `DelegateSubgroup=control`
+  (systemd 256+). Copy the updated unit and run `systemctl --user daemon-reload` after upgrading.
+  Without it, limits are stored, marked as not enforced in the UI, and the reason is logged.
+- Install and build commands are not limited; only the supervised runtime process and its children.
+
 ### Logs
 
 - Live terminal viewer with search, stdout/stderr/system filters, follow/pause, clear display,
@@ -241,6 +259,10 @@ loginctl enable-linger "$USER"
 journalctl --user -u server-manager.service -f
 ```
 
+The unit file delegates its cgroup (`Delegate=yes`, `DelegateSubgroup=control`) so per-project CPU and
+memory limits can be enforced. Re-copy it after upgrading from a version that did not include those
+settings.
+
 Open **http://127.0.0.1:8787** and sign in with the configured admin account.
 
 Verify:
@@ -338,6 +360,9 @@ npm run build
 systemctl --user restart server-manager.service
 ```
 
+If `deploy/server-manager.service` changed, copy it to `~/.config/systemd/user/` and run
+`systemctl --user daemon-reload` before restarting.
+
 With `preserve` mode, running applications are re-adopted after the restart. Database migrations run
 on boot.
 
@@ -372,6 +397,7 @@ on boot.
 | `SERVER_MANAGER_LOG_MAX_FILE_BYTES` | no | `10485760` | Rotate active log after this size. |
 | `SERVER_MANAGER_LOG_MAX_FILES` | no | `5` | Rotated copies per stream. |
 | `SERVER_MANAGER_METRICS_RETENTION_HOURS` | no | `72` | Resource sample retention. |
+| `SERVER_MANAGER_RESOURCE_LIMITS` | no | `auto` | `auto` enforces per-project cgroup limits when available; `off` disables enforcement. |
 | `SERVER_MANAGER_UPTIME_ENABLED` | no | `true` | Enable the background uptime monitor. |
 | `SERVER_MANAGER_UPTIME_INTERVAL_SECONDS` | no | `60` | Initial check interval. Can be changed in the Uptime settings dialog. |
 | `SERVER_MANAGER_UPTIME_ENDPOINT` | no | empty | Public URL returning `OK`, normally `/api/ping` behind your HTTPS proxy. |
@@ -451,6 +477,8 @@ apps/web/src
   machines processes run normally but are intentionally not adopted after a daemon restart.
 - Process metrics are Linux `/proc` based. On non-Linux development hosts they report zero.
 - No built-in TLS termination; use a reverse proxy.
+- Resource limits need Linux cgroup v2 with a delegated systemd unit (`Delegate=yes`,
+  `DelegateSubgroup=control`, systemd 256+). On other hosts they are stored but not enforced.
 - Only commands split into argv are supported. Server-manager deliberately rejects `&&`, `;`, pipes,
   redirects, command substitution, and newlines. Put install/build/start work into separate commands
   or a script invoked without shell syntax.

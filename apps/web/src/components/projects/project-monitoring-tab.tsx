@@ -9,7 +9,12 @@ import {
   YAxis,
 } from 'recharts';
 import { Activity, Cpu, MemoryStick, RotateCcw } from 'lucide-react';
-import type { MetricSample, ProcessSessionDto, ProjectDto } from '@server-manager/shared';
+import {
+  effectiveCpuQuotaPercent,
+  type MetricSample,
+  type ProcessSessionDto,
+  type ProjectDto,
+} from '@server-manager/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useProjectMetrics, useProjectSessions } from '@/hooks/use-queries';
@@ -72,8 +77,26 @@ export function ProjectMonitoringTab({ project }: { project: ProjectDto }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <MiniMetric icon={Cpu} label="CPU now" value={formatCpu(project.runtime.cpuPercent)} />
-        <MiniMetric icon={MemoryStick} label="Memory now" value={formatBytes(project.runtime.memoryBytes)} />
+        <MiniMetric
+          icon={Cpu}
+          label="CPU now"
+          value={formatCpu(project.runtime.cpuPercent)}
+          hint={
+            effectiveCpuQuotaPercent(project.resourceLimits) === null
+              ? undefined
+              : `${effectiveCpuQuotaPercent(project.resourceLimits)}% cap`
+          }
+        />
+        <MiniMetric
+          icon={MemoryStick}
+          label="Memory now"
+          value={formatBytes(project.runtime.memoryBytes)}
+          hint={
+            project.resourceLimits?.memoryMaxBytes != null
+              ? `${formatBytes(project.resourceLimits.memoryMaxBytes)} cap`
+              : undefined
+          }
+        />
         <MiniMetric icon={Activity} label="Processes" value={String(project.runtime.processCount)} />
       </div>
 
@@ -197,10 +220,12 @@ function MiniMetric({
   icon: Icon,
   label,
   value,
+  hint,
 }: {
   icon: typeof Cpu;
   label: string;
   value: string;
+  hint?: string;
 }) {
   return (
     <div className="flex items-center gap-3 rounded-lg border border-line bg-panel/60 px-3.5 py-3">
@@ -209,7 +234,10 @@ function MiniMetric({
       </div>
       <div>
         <div className="text-[9px] uppercase tracking-[0.07em] text-subtle">{label}</div>
-        <div className="mt-0.5 font-mono text-[12px] text-ink">{value}</div>
+        <div className="mt-0.5 font-mono text-[12px] text-ink">
+          {value}
+          {hint ? <span className="ml-1.5 text-[9px] text-subtle">{hint}</span> : null}
+        </div>
       </div>
     </div>
   );

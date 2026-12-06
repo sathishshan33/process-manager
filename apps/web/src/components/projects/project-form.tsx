@@ -1,10 +1,11 @@
 import * as React from 'react';
-import { FolderOpen, GitBranch, Plus, Trash2 } from 'lucide-react';
+import { Cpu, FolderOpen, GitBranch, MemoryStick, Plus, Trash2 } from 'lucide-react';
 import type {
   GitBranch as GitBranchType,
   ProjectCreateInput,
   ProjectDto,
   ProjectSourceType,
+  ResourceLimitInput,
   RestartPolicy,
   RuntimeType,
 } from '@server-manager/shared';
@@ -16,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { SectionCard } from '@/components/projects/section-card';
 import { useCreateProject } from '@/hooks/use-project-actions';
+import { useResourceControl } from '@/hooks/use-queries';
 import { cn } from '@/lib/utils';
 
 type EnvRow = { key: string; value: string };
@@ -37,6 +39,9 @@ interface ProjectFormValue {
   restartDelayMs: number;
   stopTimeoutMs: number;
   installOnDeploy: boolean;
+  cpuCores: string;
+  cpuPerCorePercent: string;
+  memoryLimitMb: string;
 }
 
 const RUNTIME_DEFAULTS: Record<RuntimeType, { install: string; start: string }> = {
@@ -64,6 +69,15 @@ function projectToValue(project?: ProjectDto): ProjectFormValue {
     restartDelayMs: project?.restartDelayMs ?? 2000,
     stopTimeoutMs: project?.stopTimeoutMs ?? 10000,
     installOnDeploy: project?.installOnDeploy ?? true,
+    cpuCores: project?.resourceLimits?.cpuCores != null ? String(project.resourceLimits.cpuCores) : '',
+    cpuPerCorePercent:
+      project?.resourceLimits?.cpuPerCorePercent != null
+        ? String(project.resourceLimits.cpuPerCorePercent)
+        : '',
+    memoryLimitMb:
+      project?.resourceLimits?.memoryMaxBytes != null
+        ? String(Math.round(project.resourceLimits.memoryMaxBytes / (1024 * 1024)))
+        : '',
   };
 }
 
@@ -90,6 +104,22 @@ export function ProjectForm({
     Object.entries(initial.environmentVariables).map(([key, value]) => ({ key, value })),
   );
   const [error, setError] = React.useState<string | null>(null);
+  const resourceControl = useResourceControl();
+  const previewCores = values.cpuCores.trim() ? Number(values.cpuCores) : null;
+  const previewPerCore = values.cpuPerCorePercent.trim()
+    ? Number(values.cpuPerCorePercent)
+    : 100;
+  const previewQuotaPercent =
+    previewCores !== null &&
+    Number.isFinite(previewCores) &&
+    Number.isFinite(previewPerCore)
+      ? Math.round(previewCores * previewPerCore * 10) / 10
+      : null;
+  const previewMemoryMbRaw = values.memoryLimitMb.trim() ? Number(values.memoryLimitMb) : null;
+  const previewMemoryMb =
+    previewMemoryMbRaw !== null && Number.isFinite(previewMemoryMbRaw)
+      ? previewMemoryMbRaw
+      : null;
 
   const update = <K extends keyof ProjectFormValue>(key: K, value: ProjectFormValue[K]) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -139,6 +169,38 @@ export function ProjectForm({
     if (port !== null && (!Number.isInteger(port) || port < 1 || port > 65535)) {
       return setError('Port must be an integer between 1 and 65535.');
     }
+    const coresInput = values.cpuCores.trim();
+    const perCoreInput = values.cpuPerCorePercent.trim();
+    const memoryInput = values.memoryLimitMb.trim();
+    let resourceLimits: ResourceLimitInput | null = null;
+    if (coresInput || perCoreInput || memoryInput) {
+      const cores = coresInput ? Number(coresInput) : null;
+      if (cores !== null && (!Number.isFinite(cores) || cores < 0.1 || cores > 128)) {
+        return setError('CPU cores must be between 0.1 and 128.');
+      }
+      const perCore = perCoreInput ? Number(perCoreInput) : null;
+      if (perCore !== null && (!Number.isInteger(perCore) || perCore < 1 || perCore > 100)) {
+        return setError('Max usage per core must be a whole number between 1 and 100.');
+      }
+      if (perCore !== null && cores === null) {
+        return setError('Set the CPU core budget before configuring a per-core ceiling.');
+      }
+      if (cores !== null && cores * (perCore ?? 100) < 1) {
+        return setError('CPU budget must be at least 1% of a core (cores × per-core ceiling).');
+      }
+      const memoryMb = memoryInput ? Number(memoryInput) : null;
+      if (
+        memoryMb !== null &&
+        (!Number.isFinite(memoryMb) || memoryMb < 16 || memoryMb > 1024 * 1024)
+      ) {
+        return setError('Memory limit must be between 16 MB and 1 TB.');
+      }
+      resourceLimits = {
+        cpuCores: cores,
+        cpuPerCorePercent: cores === null ? null : (perCore ?? 100),
+        memoryMaxBytes: memoryMb === null ? null : Math.round(memoryMb * 1024 * 1024),
+      };
+    }
     const payload: ProjectCreateInput = {
       name: values.name.trim(),
       ...(project ? {} : { sourceType: values.sourceType }),
@@ -158,6 +220,7 @@ export function ProjectForm({
       restartDelayMs: values.restartDelayMs,
       stopTimeoutMs: values.stopTimeoutMs,
       installOnDeploy: values.installOnDeploy,
+      resourceLimits,
     };
     try {
       await onSubmit(payload);
@@ -485,6 +548,81 @@ export function ProjectForm({
           <GitBranch className="h-3.5 w-3.5 shrink-0" />
           Deployments run from the configured branch and are recorded with the resolved commit hash.
         </div>
+      </SectionCard>
+
+      <SectionCard
+        title="Resource limits"
+        description="Hard CPU and memory caps enforced with Linux cgroups v2. Leave fields empty for no limit."
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="CPU cores" hint="Fractional allowed — 0.5 is half a core">
+            <Input
+              type="number"
+              min={0.1}
+              max={128}
+              step={0.1}
+              value={values.cpuCores}
+              onChange={(event) => update('cpuCores', event.target.value)}
+              placeholder="Unlimited"
+              className="font-mono text-[12px]"
+            />
+          </Field>
+          <Field label="Max usage per core" hint="1–100% ceiling per core">
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                value={values.cpuPerCorePercent}
+                onChange={(event) => update('cpuPerCorePercent', event.target.value)}
+                placeholder="100"
+                className="font-mono text-[12px]"
+              />
+              <span className="shrink-0 font-mono text-[11px] text-subtle">%</span>
+            </div>
+          </Field>
+        </div>
+        <Field label="Memory limit (MB)" hint="At least 16 MB, at most 1 TB">
+          <Input
+            type="number"
+            min={16}
+            max={1024 * 1024}
+            step={16}
+            value={values.memoryLimitMb}
+            onChange={(event) => update('memoryLimitMb', event.target.value)}
+            placeholder="Unlimited"
+            className="font-mono text-[12px] sm:max-w-[220px]"
+          />
+        </Field>
+        <div className="rounded-md border border-line/70 bg-white/[0.015] px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[10px] text-muted">
+            <span className="flex items-center gap-1.5">
+              <Cpu className="h-3 w-3 text-subtle" />
+              CPU quota{' '}
+              <span className="text-ink">
+                {previewQuotaPercent === null ? 'unlimited' : `${previewQuotaPercent}%`}
+              </span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <MemoryStick className="h-3 w-3 text-subtle" />
+              Memory{' '}
+              <span className="text-ink">
+                {previewMemoryMb === null ? 'unlimited' : `${previewMemoryMb} MB`}
+              </span>
+            </span>
+          </div>
+          <p className="mt-1.5 text-[10px] leading-4 text-subtle">
+            cgroups enforce one total CPU budget: cores × per-core ceiling. The kernel does not pin
+            specific cores. Changes take effect the next time the process starts; deployments inherit
+            the limit.
+          </p>
+        </div>
+        {resourceControl.data?.available === false ? (
+          <div className="rounded-md border border-warning/25 bg-warning/[0.05] px-3 py-2.5 text-[10px] leading-4 text-warning/90">
+            Limits will be saved but cannot be enforced by this daemon: {resourceControl.data.reason}.
+          </div>
+        ) : null}
       </SectionCard>
 
       {error ? (

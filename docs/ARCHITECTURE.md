@@ -104,6 +104,23 @@ seconds. If an adopted process exits, the session is marked lost and the auto-re
 The systemd unit intentionally does not use `KillMode=control-group`, which would kill all detached
 children as part of a service restart.
 
+## Resource limits (cgroups v2)
+
+`CgroupResourceControl` moves each application's process tree into `apps/<projectId>` below the
+unit's delegated cgroup and writes `cpu.max`, `memory.max`, and `memory.swap.max`. Delegation
+(`Delegate=yes`, `DelegateSubgroup=control`) is required so the unit cgroup stays an empty internal
+node whose controllers can be handed to children. When it is missing, detection fails, the limits
+remain stored, and the reason is reported to the UI and the daemon log instead of failing startup.
+
+Limits are applied immediately after spawn, and the whole existing tree is migrated because process
+migration is per-process: an `npm start` already forked its shell and Node child by then. Processes
+forked after the migration inherit the project cgroup automatically. Adopted processes keep their
+cgroup, and their effective limits are read back from `/proc/<pid>/cgroup` so the dashboard does not
+lose track across a daemon restart. With `preserve`, the per-project cgroups stay alive alongside the
+applications and are reused by the next daemon start.
+
+Install and build commands run outside the application cgroup and are not limited.
+
 ## Project sources
 
 A project has a source type:

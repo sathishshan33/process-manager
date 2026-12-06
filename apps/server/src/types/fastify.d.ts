@@ -5,6 +5,7 @@ import type { DeploymentManager } from '../modules/deployments/deployment-manage
 import type { GitManager } from '../modules/git/git-manager.js';
 import type { LogManager } from '../modules/logs/log-manager.js';
 import type { ProcessManager } from '../modules/processes/process-manager.js';
+import type { CgroupResourceControl } from '../lib/resource-control.js';
 import type { ResourceMonitor } from '../modules/monitoring/resource-monitor.js';
 import type { RealtimeHub } from '../modules/realtime/realtime-hub.js';
 import type { UptimeMonitor } from '../modules/uptime/uptime-monitor.js';
@@ -19,6 +20,7 @@ declare module 'fastify' {
     gitManager: GitManager;
     logManager: LogManager;
     processManager: ProcessManager;
+    resourceControl: CgroupResourceControl;
     resourceMonitor: ResourceMonitor;
     realtimeHub: RealtimeHub;
     uptimeMonitor: UptimeMonitor;
