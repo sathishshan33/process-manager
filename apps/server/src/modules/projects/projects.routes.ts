@@ -85,6 +85,10 @@ const hoursQuerySchema = z.object({
 
 export async function registerProjectRoutes(app: FastifyInstance): Promise<void> {
   const guard = { preHandler: requireAuth };
+  const downloadGuard = {
+    preHandler: requireAuth,
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+  };
   const service = app.projectsService;
 
   app.get('/api/projects', guard, async () => service.list());
@@ -194,7 +198,7 @@ export async function registerProjectRoutes(app: FastifyInstance): Promise<void>
     };
   });
 
-  app.get('/api/projects/:id/logs/download', guard, async (request, reply) => {
+  app.get('/api/projects/:id/logs/download', downloadGuard, async (request, reply) => {
     const { id } = request.params as { id: string };
     const project = await service.get(id);
     const query = parseLogTypes((request.query as { types?: string }).types);

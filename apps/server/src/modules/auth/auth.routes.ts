@@ -42,11 +42,18 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.post('/api/auth/logout', async (request, reply) => {
-    await app.authService.logout(request);
-    app.authService.clearSessionCookie(reply);
-    return { ok: true };
-  });
+  app.post(
+    '/api/auth/logout',
+    {
+      preHandler: requireAuth,
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      await app.authService.logout(request);
+      app.authService.clearSessionCookie(reply);
+      return { ok: true };
+    },
+  );
 
   app.get('/api/auth/me', { preHandler: requireAuth }, async (request) => {
     return { user: { username: request.user?.username ?? '' } };

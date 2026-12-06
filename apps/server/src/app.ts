@@ -74,10 +74,18 @@ export async function createApplication(): Promise<ServerManagerApplication> {
   const app = Fastify({
     loggerInstance: logger,
     bodyLimit: 1024 * 1024,
+    connectionTimeout: 30_000,
+    requestTimeout: 120_000,
     trustProxy: config.trustProxy,
     disableRequestLogging: true,
     requestIdHeader: 'x-request-id',
   });
+
+  if (config.isProduction && !config.cookieSecure) {
+    logger.warn(
+      'SERVER_MANAGER_COOKIE_SECURE is false in production; session cookies can traverse plain HTTP',
+    );
+  }
 
   app.decorateRequest('user', null);
   app.decorate('authService', authService);
@@ -111,7 +119,20 @@ export async function createApplication(): Promise<ServerManagerApplication> {
     hsts: false,
     crossOriginEmbedderPolicy: false,
   });
-  await app.register(rateLimit, { global: false, max: 120, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    global: true,
+    max: 300,
+    timeWindow: '1 minute',
+    allowList: (request) => {
+      const path = request.url.split('?')[0] ?? request.url;
+      return !path.startsWith('/api/');
+    },
+    errorResponseBuilder: (_request, context) =>
+      new AppError(`Too many requests. Retry after ${context.after}.`, {
+        statusCode: context.statusCode,
+        code: 'rate_limited',
+      }),
+  });
   await app.register(websocket, {
     options: { maxPayload: 128 * 1024 },
   });
@@ -190,7 +211,19 @@ export async function createApplication(): Promise<ServerManagerApplication> {
     }
     realtimeHub.add(socket);
     realtimeHub.sendHello(socket, overviewService.daemonInfo());
+    let messageWindowStartedAt = Date.now();
+    let messageCount = 0;
     socket.on('message', (raw: import('ws').RawData) => {
+      const now = Date.now();
+      if (now - messageWindowStartedAt > 10_000) {
+        messageWindowStartedAt = now;
+        messageCount = 0;
+      }
+      messageCount += 1;
+      if (messageCount > 120) {
+        socket.close(1008, 'WebSocket message rate limit exceeded');
+        return;
+      }
       try {
         const message = clientMessageSchema.parse(JSON.parse(raw.toString()));
         if (message.type === 'subscribe_logs') realtimeHub.subscribe(socket, message.projectId);

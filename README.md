@@ -121,6 +121,11 @@ deployment pipeline.
 - Binds to `127.0.0.1` by default.
 - Single-administrator bcrypt login, random server-side sessions in MySQL, signed httpOnly cookies,
   `SameSite=Strict`.
+- Every API route requires a session except login, health, and ping. Logout is also authenticated.
+- API-wide rate limit of 300 requests per minute per IP; login is limited to 8 per minute, while
+  uptime analytics and log downloads have tighter route limits.
+- WebSocket messages are capped at 120 per 10 seconds per connection; connections require a valid
+  session and same-host Origin.
 - Mutating requests are rejected when the Origin host is not the API host.
 - Environment variables are encrypted with AES-256-GCM and returned masked.
 - Project file operations are restricted to the configured projects root.

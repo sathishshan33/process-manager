@@ -2,9 +2,14 @@
 
 Base URL: `http://127.0.0.1:8787`
 
-All `/api/*` responses are JSON except the log download endpoint. Protected routes require the
-`server-manager_session` cookie created by `POST /api/auth/login`. Mutating requests with a cross-host
-`Origin` header are rejected with `403`.
+All `/api/*` responses are JSON except the log download endpoint. Every API route requires the
+`server-manager_session` cookie created by `POST /api/auth/login` except `POST /api/auth/login`,
+`GET /api/health`, and `GET /api/ping`. Mutating requests with a cross-host `Origin` header are
+rejected with `403`.
+
+API routes are rate limited. The default is 300 requests per minute per IP. Login allows 8 attempts
+per minute; uptime check and settings writes, uptime analytics, history, and log downloads have
+stricter per-route limits. Exceeding a limit returns `429` with code `rate_limited`.
 
 Errors use one shape:
 

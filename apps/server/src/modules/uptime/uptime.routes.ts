@@ -49,6 +49,10 @@ export async function registerUptimeRoutes(
   monitor: UptimeMonitor,
 ): Promise<void> {
   const guard = { preHandler: requireAuth };
+  const analyticsGuard = {
+    preHandler: requireAuth,
+    config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+  };
 
   app.get('/api/uptime/status', guard, async (): Promise<UptimeStatusResponse> => {
     return {
@@ -57,19 +61,19 @@ export async function registerUptimeRoutes(
     };
   });
 
-  app.get('/api/uptime/stats', guard, async (request) => {
+  app.get('/api/uptime/stats', analyticsGuard, async (request) => {
     const { from, to } = parseRange(request.query);
     const rows = await listUptimeChecksBetween(from, to);
     return calculateUptimeStats(rows, from, to);
   });
 
-  app.get('/api/uptime/timeline', guard, async (request) => {
+  app.get('/api/uptime/timeline', analyticsGuard, async (request) => {
     const { from, to } = parseRange(request.query);
     const rows = await listUptimeChecksBetween(from, to);
     return buildUptimeTimeline(rows, from, to);
   });
 
-  app.get('/api/uptime/history', guard, async (request) => {
+  app.get('/api/uptime/history', analyticsGuard, async (request) => {
     const { from, to } = parseRange(request.query);
     const options = parseInput(historySchema, request.query, 'Uptime history query');
     const result = await queryUptimeHistory({ from, to, ...options });
@@ -82,12 +86,20 @@ export async function registerUptimeRoutes(
     };
   });
 
-  app.patch('/api/uptime/settings', guard, async (request) => {
-    const patch = parseInput(settingsSchema, request.body, 'Uptime settings');
-    return monitor.updateSettings(patch);
-  });
+  app.patch(
+    '/api/uptime/settings',
+    { preHandler: requireAuth, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request) => {
+      const patch = parseInput(settingsSchema, request.body, 'Uptime settings');
+      return monitor.updateSettings(patch);
+    },
+  );
 
-  app.post('/api/uptime/check', guard, async () => {
-    return { check: await monitor.runNow() };
-  });
+  app.post(
+    '/api/uptime/check',
+    { preHandler: requireAuth, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async () => {
+      return { check: await monitor.runNow() };
+    },
+  );
 }
