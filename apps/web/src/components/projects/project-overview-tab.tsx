@@ -11,7 +11,6 @@ import {
   Terminal,
 } from 'lucide-react';
 import type { ProjectDto } from '@server-manager/shared';
-import { ProjectActions } from '@/components/projects/project-actions';
 import { DeploymentStatusBadge } from '@/components/deployments/deployment-status';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -115,10 +114,6 @@ export function ProjectOverviewTab({
               </div>
             </CardContent>
           </Card>
-
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel/50 px-3.5 py-3">
-            <ProjectActions project={project} variant="buttons" onLogs={() => onTabChange('logs')} onSettings={() => onTabChange('configuration')} />
-          </div>
         </div>
       </div>
 

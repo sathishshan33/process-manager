@@ -85,8 +85,8 @@ export function UptimeHistoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl gap-0 p-0">
-        <DialogHeader className="pr-12">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col gap-0 p-0">
+        <DialogHeader className="shrink-0 pr-12">
           <DialogTitle className="flex items-center gap-2">
             <ScrollText className="h-4 w-4 text-subtle" />
             Monitoring history
@@ -94,8 +94,7 @@ export function UptimeHistoryDialog({
           <DialogDescription>Raw uptime checks from the last 365 days.</DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-[260px]">
-          {!open ? null : history.isPending ? (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">          {!open ? null : history.isPending ? (
             <div className="space-y-2 p-5">
               {Array.from({ length: 7 }).map((_, index) => (
                 <Skeleton key={index} className="h-10" />
@@ -156,7 +155,7 @@ export function UptimeHistoryDialog({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line/70 px-5 py-3">
           <span className="font-mono text-[9px] text-subtle">
             {history.data?.total ?? 0} checks in range
           </span>
