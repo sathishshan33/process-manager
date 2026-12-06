@@ -156,10 +156,11 @@ npm ci
 npm run hash-password
 openssl rand -base64 48   # PROCESS_MANAGER_SESSION_SECRET
 openssl rand -hex 32      # PROCESS_MANAGER_ENCRYPTION_KEY
+cp .env.example .env
 ${EDITOR:-nano} .env
 ```
 
-This private repository tracks `.env`. Review the committed values and update them for the target server. Use the following keys as the baseline:
+`.env` is gitignored. `.env.example` is a tracked reference containing placeholders. Fill in the real values on the server. Use the following keys as the baseline:
 
 ```dotenv
 NODE_ENV=production
