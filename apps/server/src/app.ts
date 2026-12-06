@@ -30,6 +30,7 @@ import { registerProjectRoutes } from './modules/projects/projects.routes.js';
 import { registerDeploymentRoutes } from './modules/deployments/deployments.routes.js';
 import { registerLogRoutes } from './modules/logs/logs.routes.js';
 import { registerSettingsRoutes } from './modules/settings/settings.routes.js';
+import { UptimeArchiver } from './modules/uptime/uptime-archive.js';
 import { UptimeMonitor } from './modules/uptime/uptime-monitor.js';
 import { registerUptimeRoutes } from './modules/uptime/uptime.routes.js';
 
@@ -68,6 +69,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
   const overviewService = new OverviewService(projectsService, resourceMonitor);
   const authService = new AuthService();
   const uptimeMonitor = new UptimeMonitor();
+  const uptimeArchiver = new UptimeArchiver();
 
   const app = Fastify({
     loggerInstance: logger,
@@ -289,6 +291,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
     await processManager.initialize(projects);
     resourceMonitor.start();
     await uptimeMonitor.start();
+    uptimeArchiver.start();
     realtimeHub.start();
     authService.startCleanup();
     overviewTimer = setInterval(() => {
@@ -304,6 +307,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
     shuttingDown = true;
     logger.info({ reason, shutdownMode: config.shutdownMode }, 'shutting down Server-manager');
     if (overviewTimer) clearInterval(overviewTimer);
+    uptimeArchiver.stop();
     uptimeMonitor.stop();
     resourceMonitor.stop();
     realtimeHub.stop();

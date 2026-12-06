@@ -108,7 +108,10 @@ deployment pipeline.
 - Every check stores the interval that was active at that moment. If the interval changes, old checks
   keep their original weight, so uptime percentages, gaps, and incidents remain accurate.
 - The Uptime page includes range filters, a timeline, latency percentiles, network incidents,
-  unobserved gaps, interval segments, and paginated history.
+  unobserved gaps, interval segments, and on-demand paginated history.
+- The dashboard reads at most 365 days. `uptime_checks` keeps only that hot window.
+- A built-in midnight job moves older checks in batches into `uptime_checks_archive`. The archive is
+  never read by the dashboard and can be queried directly if older data is needed.
 - Configure the endpoint from **Uptime > settings**. For a true network check, use the public HTTPS
   URL of `GET /api/ping`, for example `https://your-domain.example/api/ping`.
 

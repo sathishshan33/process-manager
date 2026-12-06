@@ -196,10 +196,15 @@ On non-Linux hosts, process-tree metrics intentionally report zero rather than f
   increase from appearing as an outage.
 - Stats and timeline bucketing are computed in `uptime-analytics.ts`; no cache needs invalidation
   when settings change.
+- `UptimeArchiver` runs at local midnight and once at startup. It moves checks older than 365 days
+  from `uptime_checks` to `uptime_checks_archive` in 2,000-row transactions. Each batch inserts with
+  duplicate protection and then deletes the same ids from the hot table.
+- The dashboard and API read only `uptime_checks`, whose range is capped at 365 days. Archived rows
+  preserve ids, timestamps, latency, errors, and interval weights for direct SQL access.
 
 ## Database
 
-Eight tables (see `apps/server/src/db/schema.ts` and `apps/server/drizzle/`):
+Nine tables (see `apps/server/src/db/schema.ts` and `apps/server/drizzle/`):
 
 - `projects` — desired state and configuration; environment variables are AES-GCM ciphertext.
 - `process_sessions` — durable PID identity and lifecycle history.
@@ -208,7 +213,8 @@ Eight tables (see `apps/server/src/db/schema.ts` and `apps/server/drizzle/`):
 - `auth_sessions` — hashed session tokens, expiry, last seen.
 - `settings` — runtime manager configuration as JSON.
 - `resource_samples` — CPU/RSS/process count history.
-- `uptime_checks` — server/network heartbeat, latency, error, and recorded interval.
+- `uptime_checks` — 365-day hot server/network heartbeat, latency, error, and recorded interval.
+- `uptime_checks_archive` — older heartbeat rows moved out nightly for direct database reads.
 
 Foreign keys cascade from projects. Project logs' session FK uses `ON DELETE SET NULL` so historical
 logs survive session cleanup. Indexes cover project/time access patterns, deployment history, session

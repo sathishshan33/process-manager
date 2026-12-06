@@ -179,6 +179,22 @@ export const uptimeChecks = mysqlTable(
   (table) => [index('uptime_checks_checked_at_idx').on(table.checkedAt)],
 );
 
+export const uptimeChecksArchive = mysqlTable(
+  'uptime_checks_archive',
+  {
+    id: bigint('id', { mode: 'number', unsigned: true }).primaryKey(),
+    checkedAt: datetime('checked_at', { fsp: 3 }).notNull(),
+    network: mysqlEnum('network', ['ok', 'down', 'unknown']).notNull(),
+    responseTimeMs: int('response_time_ms'),
+    error: text('error'),
+    intervalSeconds: int('interval_seconds').notNull(),
+    archivedAt: datetime('archived_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`),
+  },
+  (table) => [index('uptime_checks_archive_checked_at_idx').on(table.checkedAt)],
+);
+
 export type ProjectRow = typeof projects.$inferSelect;
 export type ProjectInsert = typeof projects.$inferInsert;
 export type ProcessSessionRow = typeof processSessions.$inferSelect;
@@ -186,3 +202,4 @@ export type DeploymentRow = typeof deployments.$inferSelect;
 export type ProjectLogRow = typeof projectLogs.$inferSelect;
 export type ResourceSampleRow = typeof resourceSamples.$inferSelect;
 export type UptimeCheckRow = typeof uptimeChecks.$inferSelect;
+export type UptimeArchivedCheckRow = typeof uptimeChecksArchive.$inferSelect;

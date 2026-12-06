@@ -13,7 +13,7 @@ import {
 } from './uptime.repository.js';
 import { uptimeSettingsSchema } from './uptime-settings.js';
 
-const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000;
+const MAX_RANGE_MS = 365 * 24 * 60 * 60 * 1000;
 
 function parseDateValue(value: unknown, fallback: Date): Date {
   if (typeof value !== 'string' || value.trim() === '') return fallback;
@@ -32,7 +32,7 @@ function parseRange(query: unknown): { from: Date; to: Date } {
     throw new ValidationError('Uptime range start must be before end');
   }
   if (to.getTime() - from.getTime() > MAX_RANGE_MS) {
-    throw new ValidationError('Uptime range cannot exceed 366 days');
+    throw new ValidationError('Uptime range cannot exceed 365 days');
   }
   return { from, to };
 }

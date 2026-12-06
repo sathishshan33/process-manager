@@ -462,7 +462,7 @@ Returns current settings and monitor status:
 ### `GET /api/uptime/stats?from=...&to=...`
 
 Returns interval-weighted uptime, unknown gaps, network incidents, latency stats, and interval
-segments. Ranges are limited to 366 days.
+segments. Ranges are limited to 365 days.
 
 ### `GET /api/uptime/timeline?from=...&to=...`
 
@@ -471,7 +471,8 @@ checks, and missing checks. Bucket size is selected from the requested range.
 
 ### `GET /api/uptime/history?from=...&to=...&page=1&limit=50`
 
-Returns paginated raw checks. `limit` is 1-200.
+Returns paginated raw checks from the 365-day hot table. `limit` is 1-200. Older rows are moved to
+`uptime_checks_archive` at midnight and are not exposed by the API.
 
 ### `PATCH /api/uptime/settings`
 

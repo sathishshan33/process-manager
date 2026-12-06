@@ -92,7 +92,8 @@ export function UptimeHistoryDialog({
             Monitoring history
           </DialogTitle>
           <DialogDescription>
-            Raw uptime checks for the selected range. Loaded only while this dialog is open.
+            Raw uptime checks from the last 365 days, loaded only while this dialog is open. Older
+            records are archived nightly.
           </DialogDescription>
         </DialogHeader>
 
