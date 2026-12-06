@@ -8,7 +8,6 @@ import type {
   RuntimeType,
 } from '@server-manager/shared';
 import { actionQueue } from '../../lib/async-queue.js';
-import { normalizeResourceLimits, resourceLimitsFromRow } from '../../lib/resource-limits.js';
 import {
   decryptJson,
   encryptJson,
@@ -104,7 +103,6 @@ export class ProjectsService {
     if (!RESTART_POLICIES.includes(restartPolicy)) {
       throw new ValidationError('Invalid restart policy');
     }
-    const resourceLimits = normalizeResourceLimits(input.resourceLimits);
     const id = newId();
     const slug = await uniqueSlug(name);
     const now = new Date();
@@ -132,9 +130,6 @@ export class ProjectsService {
         120_000,
       ),
       installOnDeploy: input.installOnDeploy ?? true,
-      cpuMaxCores: resourceLimits?.cpuCores ?? null,
-      cpuMaxPercentPerCore: resourceLimits?.cpuPerCorePercent ?? null,
-      memoryMaxBytes: resourceLimits?.memoryMaxBytes ?? null,
       createdAt: now,
       updatedAt: now,
     });
@@ -225,12 +220,6 @@ export class ProjectsService {
     if (input.stopTimeoutMs !== undefined)
       patch.stopTimeoutMs = clamp(input.stopTimeoutMs, 500, 120_000);
     if (input.installOnDeploy !== undefined) patch.installOnDeploy = input.installOnDeploy;
-    if (input.resourceLimits !== undefined) {
-      const limits = normalizeResourceLimits(input.resourceLimits);
-      patch.cpuMaxCores = limits?.cpuCores ?? null;
-      patch.cpuMaxPercentPerCore = limits?.cpuPerCorePercent ?? null;
-      patch.memoryMaxBytes = limits?.memoryMaxBytes ?? null;
-    }
     const row = await updateProjectRow(id, patch);
     if (!row) throw new AppError('Project not found', { statusCode: 404, code: 'not_found' });
     return this.toDto(row);
@@ -297,7 +286,6 @@ export class ProjectsService {
       await deleteProjectRow(id);
       await this.logs.removeProjectLogs(id);
       this.logs.removeProject(id);
-      await this.processes.releaseProjectResources(id);
       logger.info({ projectId: id, name: project.name }, 'project removed');
     });
   }
@@ -324,7 +312,6 @@ export class ProjectsService {
       restartDelayMs: row.restartDelayMs,
       stopTimeoutMs: row.stopTimeoutMs,
       installOnDeploy: row.installOnDeploy,
-      resourceLimits: resourceLimitsFromRow(row),
       lastCommitHash: row.lastCommitHash,
       lastCommitMessage: row.lastCommitMessage,
       lastDeployedAt: row.lastDeployedAt ? row.lastDeployedAt.toISOString() : null,

@@ -36,6 +36,13 @@
       "when": 1796560226154,
       "tag": "0004_project_resource_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796561450138,
+      "tag": "0005_drop_project_resource_limits",
+      "breakpoints": true
     }
   ]
 }

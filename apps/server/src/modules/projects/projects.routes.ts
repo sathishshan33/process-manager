@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { RESOURCE_LIMIT_BOUNDS } from '@server-manager/shared';
 import type { LogType, ProjectUpdateInput } from '@server-manager/shared';
 import { parseInput, parseLogTypes } from '../../lib/http.js';
 import { NotFoundError } from '../../lib/errors.js';
@@ -12,23 +11,6 @@ import { getProjectSamples } from '../monitoring/metrics.repository.js';
 import { requireAuth } from '../auth/auth.service.js';
 
 const envSchema = z.record(z.string().max(128), z.string().max(16_384));
-
-const resourceLimitsSchema = z
-  .object({
-    cpuCores: z
-      .number()
-      .min(RESOURCE_LIMIT_BOUNDS.minCpuCores)
-      .max(RESOURCE_LIMIT_BOUNDS.maxCpuCores)
-      .nullable(),
-    cpuPerCorePercent: z.number().int().min(1).max(100).nullable(),
-    memoryMaxBytes: z
-      .number()
-      .int()
-      .min(RESOURCE_LIMIT_BOUNDS.minMemoryBytes)
-      .max(RESOURCE_LIMIT_BOUNDS.maxMemoryBytes)
-      .nullable(),
-  })
-  .strict();
 
 const createSchema = z
   .object({
@@ -48,7 +30,6 @@ const createSchema = z
     restartDelayMs: z.number().int().min(0).max(300_000).optional(),
     stopTimeoutMs: z.number().int().min(500).max(120_000).optional(),
     installOnDeploy: z.boolean().optional(),
-    resourceLimits: resourceLimitsSchema.nullable().optional(),
   })
   .strict();
 
@@ -71,7 +52,6 @@ const updateSchema = z
     restartDelayMs: z.number().int().min(0).max(300_000).optional(),
     stopTimeoutMs: z.number().int().min(500).max(120_000).optional(),
     installOnDeploy: z.boolean().optional(),
-    resourceLimits: resourceLimitsSchema.nullable().optional(),
   })
   .strict();
 

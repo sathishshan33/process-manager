@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { stat } from 'node:fs/promises';
-import type { AppliedResourceLimits, ProjectRuntime, ProjectStatus } from '@server-manager/shared';
+import type { ProjectRuntime, ProjectStatus } from '@server-manager/shared';
 import { actionQueue } from '../../lib/async-queue.js';
 import { safeChildEnv } from '../../lib/child-env.js';
 import { parseCommand } from '../../lib/command.js';
@@ -18,8 +18,6 @@ import {
 } from '../../lib/process-identity.js';
 import type { ProjectRow, ProcessSessionRow } from '../../db/schema.js';
 import { findProjectRow, listProjectRows, setDesiredState } from '../projects/projects.repository.js';
-import { CgroupResourceControl } from '../../lib/resource-control.js';
-import { resourceLimitsFromRow } from '../../lib/resource-limits.js';
 import { LogManager } from '../logs/log-manager.js';
 import {
   countSessionsByProject,
@@ -50,8 +48,6 @@ export interface ProcessRuntimeInternal {
   adopted: boolean;
   manualStop: boolean;
   sessionFinalized: boolean;
-  /** Limits the current process is actually subject to (cgroup read-back). */
-  limits: AppliedResourceLimits | null;
   child: ChildProcess | null;
   projectName: string;
 }
@@ -85,7 +81,6 @@ function defaultRuntime(project: ProjectRow): ProcessRuntimeInternal {
     adopted: false,
     manualStop: false,
     sessionFinalized: true,
-    limits: null,
     child: null,
     projectName: project.name,
   };
@@ -109,7 +104,6 @@ export function toProjectRuntime(runtime: ProcessRuntimeInternal): ProjectRuntim
     lastExitCode: runtime.lastExitCode,
     lastExitSignal: runtime.lastExitSignal,
     autoRestartScheduled: runtime.autoRestartScheduled,
-    limits: runtime.limits,
   };
 }
 
@@ -124,10 +118,7 @@ export class ProcessManager {
   private shuttingDown = false;
   private initialized = false;
 
-  constructor(
-    private readonly logs: LogManager,
-    private readonly resources: CgroupResourceControl,
-  ) {}
+  constructor(private readonly logs: LogManager) {}
 
   setAutoRestartEnabled(enabled: boolean): void {
     this.autoRestartEnabled = enabled;
@@ -149,7 +140,6 @@ export class ProcessManager {
         lastExitCode: null,
         lastExitSignal: null,
         autoRestartScheduled: false,
-        limits: null,
       };
     }
     return toProjectRuntime(runtime);
@@ -169,11 +159,6 @@ export class ProcessManager {
 
   getInternalRuntimes(): ProcessRuntimeInternal[] {
     return [...this.runtimes.values()];
-  }
-
-  /** Drop a project's per-project cgroup, e.g. after the project is deleted. */
-  async releaseProjectResources(projectId: string): Promise<void> {
-    await this.resources.release(projectId);
   }
 
   async initialize(projects: ProjectRow[]): Promise<void> {
@@ -317,7 +302,6 @@ export class ProcessManager {
     runtime.manualStop = false;
     runtime.sessionFinalized = false;
     runtime.autoRestartScheduled = false;
-    runtime.limits = await this.resources.inspect(session.pid);
     this.runtimes.set(project.id, runtime);
     await this.logs.startTailing({
       projectId: project.id,
@@ -451,7 +435,6 @@ export class ProcessManager {
     runtime.cpuPercent = 0;
     runtime.memoryBytes = 0;
     runtime.processCount = 0;
-    runtime.limits = null;
     this.emitRuntime(project.id);
 
     let child: ChildProcess;
@@ -565,24 +548,6 @@ export class ProcessManager {
         `Application database session could not be recorded: ${errorMessage(error)}`,
         { statusCode: 500, code: 'session_persist_failed' },
       );
-    }
-
-    // Apply the configured cgroup limits. A failure must never block startup:
-    // the application keeps running and the reason is recorded in its log.
-    const configuredLimits = resourceLimitsFromRow(project);
-    if (configuredLimits) {
-      const applied = await this.resources.apply(project.id, configuredLimits, pid);
-      if (applied.applied) {
-        runtime.limits = applied.limits;
-      } else {
-        await this.logs
-          .recordSystem(
-            project.id,
-            sessionId,
-            `Resource limits are not enforced: ${applied.reason}`,
-          )
-          .catch(() => undefined);
-      }
     }
 
     child.once('exit', (code, signal) => {
@@ -704,8 +669,6 @@ export class ProcessManager {
       runtime.cpuPercent = 0;
       runtime.memoryBytes = 0;
       runtime.processCount = 0;
-      runtime.limits = null;
-      await this.resources.release(project.id);
       this.emitRuntime(project.id);
       return;
     }
@@ -803,8 +766,6 @@ export class ProcessManager {
     runtime.cpuPercent = 0;
     runtime.memoryBytes = 0;
     runtime.processCount = 0;
-    runtime.limits = null;
-    await this.resources.release(project.id);
     this.emitRuntime(project.id);
     await this.logs.recordSystem(project.id, null, `${project.name} stopped.`);
   }
@@ -878,16 +839,12 @@ export class ProcessManager {
       runtime.pid = null;
       runtime.sessionUuid = null;
       runtime.sessionId = null;
-      runtime.limits = null;
-      await this.resources.release(projectId);
       this.emitRuntime(projectId);
       return;
     }
 
     runtime.status = 'crashed';
     runtime.pid = null;
-    runtime.limits = null;
-    await this.resources.release(projectId);
     this.emitRuntime(projectId);
     await this.logs.recordSystem(
       projectId,
@@ -1006,8 +963,6 @@ export class ProcessManager {
     runtime.sessionUuid = null;
     runtime.sessionId = null;
     runtime.sessionFinalized = true;
-    runtime.limits = null;
-    await this.resources.release(runtime.projectId);
     this.emitRuntime(runtime.projectId);
     if (sessionId) {
       await finishSession(sessionId, {

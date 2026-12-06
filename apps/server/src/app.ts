@@ -11,7 +11,6 @@ import { z } from 'zod';
 import { config } from './config.js';
 import { logger } from './lib/logger.js';
 import { AppError, ValidationError, errorMessage } from './lib/errors.js';
-import { CgroupResourceControl } from './lib/resource-control.js';
 import { closeDatabase, pingDatabase } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -60,10 +59,8 @@ export async function createApplication(): Promise<ServerManagerApplication> {
 
   const settingsService = new SettingsService();
   const settings = await settingsService.load();
-  const resourceControl = new CgroupResourceControl();
-  await resourceControl.initialize();
   const logManager = new LogManager(settings);
-  const processManager = new ProcessManager(logManager, resourceControl);
+  const processManager = new ProcessManager(logManager);
   processManager.setAutoRestartEnabled(settings.autoRestartEnabled);
   const gitManager = new GitManager();
   const deploymentManager = new DeploymentManager(gitManager, processManager, logManager);
@@ -99,7 +96,6 @@ export async function createApplication(): Promise<ServerManagerApplication> {
   app.decorate('gitManager', gitManager);
   app.decorate('logManager', logManager);
   app.decorate('processManager', processManager);
-  app.decorate('resourceControl', resourceControl);
   app.decorate('resourceMonitor', resourceMonitor);
   app.decorate('realtimeHub', realtimeHub);
   app.decorate('uptimeMonitor', uptimeMonitor);

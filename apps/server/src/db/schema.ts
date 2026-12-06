@@ -39,11 +39,6 @@ export const projects = mysqlTable(
     restartDelayMs: int('restart_delay_ms').notNull().default(2000),
     stopTimeoutMs: int('stop_timeout_ms').notNull().default(10000),
     installOnDeploy: boolean('install_on_deploy').notNull().default(true),
-    /** CPU budget: cores * percent per core. NULL means no CPU limit. */
-    cpuMaxCores: float('cpu_max_cores'),
-    cpuMaxPercentPerCore: int('cpu_max_percent_per_core'),
-    /** Hard memory ceiling in bytes. NULL means no memory limit. */
-    memoryMaxBytes: bigint('memory_max_bytes', { mode: 'number', unsigned: true }),
     lastCommitHash: varchar('last_commit_hash', { length: 64 }),
     lastCommitMessage: text('last_commit_message'),
     lastDeployedAt: datetime('last_deployed_at', { fsp: 3 }),

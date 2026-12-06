@@ -21,16 +21,6 @@ Restart=on-failure
 RestartSec=3
 TimeoutStopSec=90
 
-# Per-project CPU and memory limits are enforced with cgroup v2. Delegation lets
-# the daemon create child cgroups and set cpu.max / memory.max, while
-# DelegateSubgroup keeps the daemon's own process in a leaf cgroup so the unit
-# cgroup stays free of processes (the kernel forbids enabling controllers on a
-# cgroup that contains processes). DelegateSubgroup requires systemd 256+.
-# Without these two settings the dashboard stores limits but reports that they
-# are not enforced.
-Delegate=yes
-DelegateSubgroup=control
-
 # Applications run under this user, so hardening must not block builds in the
 # project root or HOME. These limits are safe for typical Node/Python builds.
 NoNewPrivileges=true
