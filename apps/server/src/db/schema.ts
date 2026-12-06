@@ -163,9 +163,26 @@ export const resourceSamples = mysqlTable(
   (table) => [index('resource_samples_project_time_idx').on(table.projectId, table.sampledAt)],
 );
 
+export const uptimeChecks = mysqlTable(
+  'uptime_checks',
+  {
+    id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
+    checkedAt: datetime('checked_at', { fsp: 3 })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP(3)`),
+    network: mysqlEnum('network', ['ok', 'down', 'unknown']).notNull(),
+    responseTimeMs: int('response_time_ms'),
+    error: text('error'),
+    /** Interval active when this cycle ran; keeps old history accurate if the interval changes. */
+    intervalSeconds: int('interval_seconds').notNull(),
+  },
+  (table) => [index('uptime_checks_checked_at_idx').on(table.checkedAt)],
+);
+
 export type ProjectRow = typeof projects.$inferSelect;
 export type ProjectInsert = typeof projects.$inferInsert;
 export type ProcessSessionRow = typeof processSessions.$inferSelect;
 export type DeploymentRow = typeof deployments.$inferSelect;
 export type ProjectLogRow = typeof projectLogs.$inferSelect;
 export type ResourceSampleRow = typeof resourceSamples.$inferSelect;
+export type UptimeCheckRow = typeof uptimeChecks.$inferSelect;

@@ -7,6 +7,7 @@ import type { LogManager } from '../modules/logs/log-manager.js';
 import type { ProcessManager } from '../modules/processes/process-manager.js';
 import type { ResourceMonitor } from '../modules/monitoring/resource-monitor.js';
 import type { RealtimeHub } from '../modules/realtime/realtime-hub.js';
+import type { UptimeMonitor } from '../modules/uptime/uptime-monitor.js';
 import type { AuthenticatedUser } from './internal.js';
 
 declare module 'fastify' {
@@ -20,6 +21,7 @@ declare module 'fastify' {
     processManager: ProcessManager;
     resourceMonitor: ResourceMonitor;
     realtimeHub: RealtimeHub;
+    uptimeMonitor: UptimeMonitor;
     shutdownDaemon: (signal: string) => Promise<void>;
   }
 

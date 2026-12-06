@@ -249,6 +249,120 @@ export interface ManagerSettings {
   defaultStopTimeoutMs: number;
 }
 
+export type UptimeNetworkState = 'ok' | 'down' | 'unknown';
+
+export interface UptimeCheckDto {
+  id: number;
+  checkedAt: string;
+  network: UptimeNetworkState;
+  responseTimeMs: number | null;
+  error: string | null;
+  intervalSeconds: number;
+}
+
+export interface UptimeSettingsDto {
+  enabled: boolean;
+  intervalSeconds: number;
+  endpoint: string;
+  timeoutMs: number;
+}
+
+export interface UptimeCurrentStatus {
+  server: 'up' | 'unknown';
+  network: UptimeNetworkState;
+  schedulerActive: boolean;
+  lastCheckAt: string | null;
+  lastCheck: UptimeCheckDto | null;
+  lastSuccessAt: string | null;
+  nextCheckAt: string | null;
+  totalChecks: number;
+}
+
+export interface UptimeStatusResponse {
+  settings: UptimeSettingsDto;
+  current: UptimeCurrentStatus;
+}
+
+export interface UptimeGapDto {
+  start: string;
+  end: string;
+  durationMs: number;
+  missingChecks: number;
+}
+
+export interface UptimeIncidentDto {
+  start: string;
+  end: string;
+  durationMs: number;
+  checks: number;
+  error: string | null;
+}
+
+export interface UptimeIntervalSegmentDto {
+  intervalSeconds: number;
+  from: string;
+  to: string;
+  checks: number;
+}
+
+export interface UptimeStatsDto {
+  period: {
+    from: string;
+    to: string;
+  };
+  counts: {
+    recordedChecks: number;
+    missingChecks: number;
+    networkOk: number;
+    networkDown: number;
+    networkUnknown: number;
+    networkFailures: number;
+  };
+  uptime: {
+    serverUptimePercent: number | null;
+    serverUpMs: number;
+    serverUnknownMs: number;
+    networkUptimePercent: number | null;
+    networkDowntimePercent: number | null;
+    longestContinuousServerMs: number;
+  };
+  network: {
+    averageResponseTimeMs: number | null;
+    minResponseTimeMs: number | null;
+    maxResponseTimeMs: number | null;
+    p95ResponseTimeMs: number | null;
+    longestOutageMs: number;
+    longestOutageChecks: number;
+  };
+  gaps: UptimeGapDto[];
+  incidents: UptimeIncidentDto[];
+  intervalSegments: UptimeIntervalSegmentDto[];
+}
+
+export interface UptimeTimelinePoint {
+  timestamp: string;
+  serverUptimePercent: number | null;
+  networkUptimePercent: number | null;
+  latencyMs: number | null;
+  recordedChecks: number;
+  missingChecks: number;
+}
+
+export interface UptimeTimelineResponse {
+  from: string;
+  to: string;
+  bucketSeconds: number;
+  points: UptimeTimelinePoint[];
+}
+
+export interface UptimeHistoryResponse {
+  checks: UptimeCheckDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export type WsClientMessage =
   | { type: 'subscribe_logs'; projectId: string }
   | { type: 'unsubscribe_logs'; projectId: string }

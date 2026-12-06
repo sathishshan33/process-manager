@@ -30,6 +30,8 @@ import { registerProjectRoutes } from './modules/projects/projects.routes.js';
 import { registerDeploymentRoutes } from './modules/deployments/deployments.routes.js';
 import { registerLogRoutes } from './modules/logs/logs.routes.js';
 import { registerSettingsRoutes } from './modules/settings/settings.routes.js';
+import { UptimeMonitor } from './modules/uptime/uptime-monitor.js';
+import { registerUptimeRoutes } from './modules/uptime/uptime.routes.js';
 
 const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('subscribe_logs'), projectId: z.string().uuid() }),
@@ -65,6 +67,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
   const realtimeHub = new RealtimeHub();
   const overviewService = new OverviewService(projectsService, resourceMonitor);
   const authService = new AuthService();
+  const uptimeMonitor = new UptimeMonitor();
 
   const app = Fastify({
     loggerInstance: logger,
@@ -84,6 +87,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
   app.decorate('processManager', processManager);
   app.decorate('resourceMonitor', resourceMonitor);
   app.decorate('realtimeHub', realtimeHub);
+  app.decorate('uptimeMonitor', uptimeMonitor);
   app.decorate('shutdownDaemon', async () => undefined);
 
   await app.register(cookie, { secret: config.sessionSecret });
@@ -149,7 +153,20 @@ export async function createApplication(): Promise<ServerManagerApplication> {
     await registerDeploymentRoutes(instance);
     await registerLogRoutes(instance);
     await registerSettingsRoutes(instance);
+    await registerUptimeRoutes(instance, uptimeMonitor);
   });
+
+  const pingHandler = async (
+    _request: unknown,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    return reply
+      .header('Cache-Control', 'no-store, no-cache, must-revalidate')
+      .type('text/plain; charset=utf-8')
+      .send('OK');
+  };
+  app.get('/api/ping', pingHandler);
+  app.get('/ping', pingHandler);
 
   app.get('/api/ws', { websocket: true }, async (socket, request) => {
     const origin = request.headers.origin;
@@ -271,6 +288,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
     const projects = await listProjectRows();
     await processManager.initialize(projects);
     resourceMonitor.start();
+    await uptimeMonitor.start();
     realtimeHub.start();
     authService.startCleanup();
     overviewTimer = setInterval(() => {
@@ -286,6 +304,7 @@ export async function createApplication(): Promise<ServerManagerApplication> {
     shuttingDown = true;
     logger.info({ reason, shutdownMode: config.shutdownMode }, 'shutting down Server-manager');
     if (overviewTimer) clearInterval(overviewTimer);
+    uptimeMonitor.stop();
     resourceMonitor.stop();
     realtimeHub.stop();
     authService.stopCleanup();

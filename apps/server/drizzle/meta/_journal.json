@@ -15,6 +15,13 @@
       "when": 1796483887377,
       "tag": "0001_wealthy_stepford_cuckoos",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796529305938,
+      "tag": "0002_talented_wither",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,12 @@ import type {
   ProjectUpdateInput,
   ProcessSessionDto,
   DaemonInfo,
+  UptimeCheckDto,
+  UptimeHistoryResponse,
+  UptimeSettingsDto,
+  UptimeStatsDto,
+  UptimeStatusResponse,
+  UptimeTimelineResponse,
 } from '@server-manager/shared';
 
 export class ApiError extends Error {
@@ -162,4 +168,34 @@ export const api = {
       }),
   },
   health: () => request<{ status: string; name: string; version: string }>('/api/health'),
+  uptime: {
+    status: () => request<UptimeStatusResponse>('/api/uptime/status'),
+    stats: (from: string, to: string) => {
+      const query = new URLSearchParams({ from, to });
+      return request<UptimeStatsDto>(`/api/uptime/stats?${query.toString()}`);
+    },
+    timeline: (from: string, to: string) => {
+      const query = new URLSearchParams({ from, to });
+      return request<UptimeTimelineResponse>(`/api/uptime/timeline?${query.toString()}`);
+    },
+    history: (from: string, to: string, page: number, limit = 50) => {
+      const query = new URLSearchParams({
+        from,
+        to,
+        page: String(page),
+        limit: String(limit),
+      });
+      return request<UptimeHistoryResponse>(`/api/uptime/history?${query.toString()}`);
+    },
+    updateSettings: (patch: Partial<UptimeSettingsDto>) =>
+      request<UptimeSettingsDto>('/api/uptime/settings', {
+        method: 'PATCH',
+        body: jsonBody(patch),
+      }),
+    checkNow: () =>
+      request<{ check: UptimeCheckDto }>('/api/uptime/check', {
+        method: 'POST',
+        body: jsonBody({}),
+      }),
+  },
 };

@@ -21,6 +21,7 @@ import { ProjectDetailPage } from '@/pages/project-detail-page';
 import { DeploymentsPage } from '@/pages/deployments-page';
 import { LogsPage } from '@/pages/logs-page';
 import { SettingsPage } from '@/pages/settings-page';
+import { UptimePage } from '@/pages/uptime-page';
 import { Button } from '@/components/ui/button';
 
 const queryClient = new QueryClient({
@@ -98,6 +99,7 @@ export function App() {
               <Route element={<ProtectedShell />}>
                 <Route element={<AppShell />}>
                   <Route index element={<OverviewPage />} />
+                  <Route path="uptime" element={<UptimePage />} />
                   <Route path="projects" element={<ProjectsPage />} />
                   <Route path="projects/:id" element={<ProjectDetailPage />} />
                   <Route path="deployments" element={<DeploymentsPage />} />

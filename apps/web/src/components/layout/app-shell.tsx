@@ -4,6 +4,7 @@ import {
   Activity,
   Boxes,
   ChevronRight,
+  HeartPulse,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -21,6 +22,7 @@ import { cn, formatUptime } from '@/lib/utils';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/uptime', label: 'Uptime', icon: HeartPulse, end: false },
   { to: '/projects', label: 'Projects', icon: Boxes, end: false },
   { to: '/deployments', label: 'Deployments', icon: Rocket, end: false },
   { to: '/logs', label: 'Logs', icon: ScrollText, end: false },
@@ -30,6 +32,7 @@ const NAV_ITEMS = [
 const TITLES: Array<{ match: RegExp; label: string }> = [
   { match: /^\/projects\/[^/]+/, label: 'Project' },
   { match: /^\/projects/, label: 'Projects' },
+  { match: /^\/uptime/, label: 'Uptime' },
   { match: /^\/deployments/, label: 'Deployments' },
   { match: /^\/logs/, label: 'Logs' },
   { match: /^\/settings/, label: 'Settings' },

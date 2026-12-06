@@ -113,6 +113,10 @@ const envSchema = z.object({
   SERVER_MANAGER_LOG_MAX_FILES: z.coerce.number().int().min(1).max(100).default(5),
   SERVER_MANAGER_METRICS_RETENTION_HOURS: z.coerce.number().int().min(1).max(24 * 90).default(72),
   SERVER_MANAGER_DEFAULT_STOP_TIMEOUT_MS: z.coerce.number().int().min(500).max(120_000).default(10_000),
+  SERVER_MANAGER_UPTIME_ENABLED: booleanString(true),
+  SERVER_MANAGER_UPTIME_INTERVAL_SECONDS: z.coerce.number().int().min(30).max(86_400).default(60),
+  SERVER_MANAGER_UPTIME_ENDPOINT: z.string().max(2048).default(''),
+  SERVER_MANAGER_UPTIME_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(10_000),
   SERVER_MANAGER_WEB_DIST: z.string().optional(),
 });
 
@@ -164,6 +168,12 @@ export const config = {
   logMaxFiles: env.SERVER_MANAGER_LOG_MAX_FILES,
   metricsRetentionHours: env.SERVER_MANAGER_METRICS_RETENTION_HOURS,
   defaultStopTimeoutMs: env.SERVER_MANAGER_DEFAULT_STOP_TIMEOUT_MS,
+  uptime: {
+    enabled: env.SERVER_MANAGER_UPTIME_ENABLED,
+    intervalSeconds: env.SERVER_MANAGER_UPTIME_INTERVAL_SECONDS,
+    endpoint: env.SERVER_MANAGER_UPTIME_ENDPOINT,
+    timeoutMs: env.SERVER_MANAGER_UPTIME_TIMEOUT_MS,
+  },
   repoRoot,
   serverRoot,
   migrationsFolder: path.join(serverRoot, 'drizzle'),

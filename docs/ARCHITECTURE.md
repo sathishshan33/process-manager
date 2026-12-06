@@ -180,9 +180,26 @@ project, streamed line-by-line, redacted, and capped at 2 MiB in MySQL.
 
 On non-Linux hosts, process-tree metrics intentionally report zero rather than fabricated values.
 
+## Uptime monitoring
+
+- `UptimeMonitor` runs an aligned timer using the persisted interval (60 seconds by default).
+- Each cycle records `checked_at`, the network result, latency, error text, and the interval active at
+  that time in `uptime_checks`.
+- A cycle always proves server/daemon uptime; the network result is stored separately. Missing cycles
+  become unobserved gaps, not automatic network downtime.
+- The network probe requires HTTP 200 and an exact `OK` body. `/api/ping` and `/ping` are public
+  endpoints that satisfy this, so an external HTTPS route can round-trip through the network.
+- Settings are stored in the `settings` table under the `uptime` key. Interval changes reschedule the
+  timer without rewriting rows, and analytics weight every historical check by its own
+  `interval_seconds`.
+- Gap thresholds use the larger of the two adjacent intervals, preventing a deliberate interval
+  increase from appearing as an outage.
+- Stats and timeline bucketing are computed in `uptime-analytics.ts`; no cache needs invalidation
+  when settings change.
+
 ## Database
 
-Seven tables (see `apps/server/src/db/schema.ts` and `apps/server/drizzle/`):
+Eight tables (see `apps/server/src/db/schema.ts` and `apps/server/drizzle/`):
 
 - `projects` — desired state and configuration; environment variables are AES-GCM ciphertext.
 - `process_sessions` — durable PID identity and lifecycle history.
@@ -191,6 +208,7 @@ Seven tables (see `apps/server/src/db/schema.ts` and `apps/server/drizzle/`):
 - `auth_sessions` — hashed session tokens, expiry, last seen.
 - `settings` — runtime manager configuration as JSON.
 - `resource_samples` — CPU/RSS/process count history.
+- `uptime_checks` — server/network heartbeat, latency, error, and recorded interval.
 
 Foreign keys cascade from projects. Project logs' session FK uses `ON DELETE SET NULL` so historical
 logs survive session cleanup. Indexes cover project/time access patterns, deployment history, session

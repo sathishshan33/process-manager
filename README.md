@@ -98,6 +98,20 @@ deployment pipeline.
 - MySQL log index with configurable retention.
 - Environment values are redacted before logs hit disk, MySQL, or the browser.
 
+### Uptime
+
+- A background heartbeat checks the server and network every 60 seconds by default.
+- Server availability and network reachability stay separate: a running check still counts as server
+  uptime when the network probe fails.
+- The ping endpoint is configurable and should be a public HTTPS URL that returns exactly `OK`.
+  Server-manager exposes `GET /api/ping` and `GET /ping` for this purpose.
+- Every check stores the interval that was active at that moment. If the interval changes, old checks
+  keep their original weight, so uptime percentages, gaps, and incidents remain accurate.
+- The Uptime page includes range filters, a timeline, latency percentiles, network incidents,
+  unobserved gaps, interval segments, and paginated history.
+- Configure the endpoint from **Uptime > settings**. For a true network check, use the public HTTPS
+  URL of `GET /api/ping`, for example `https://your-domain.example/api/ping`.
+
 ### Security
 
 - Binds to `127.0.0.1` by default.
@@ -329,6 +343,10 @@ on boot.
 | `SERVER_MANAGER_LOG_MAX_FILE_BYTES` | no | `10485760` | Rotate active log after this size. |
 | `SERVER_MANAGER_LOG_MAX_FILES` | no | `5` | Rotated copies per stream. |
 | `SERVER_MANAGER_METRICS_RETENTION_HOURS` | no | `72` | Resource sample retention. |
+| `SERVER_MANAGER_UPTIME_ENABLED` | no | `true` | Enable the background uptime monitor. |
+| `SERVER_MANAGER_UPTIME_INTERVAL_SECONDS` | no | `60` | Initial check interval. Can be changed in the Uptime settings dialog. |
+| `SERVER_MANAGER_UPTIME_ENDPOINT` | no | empty | Public URL returning `OK`, normally `/api/ping` behind your HTTPS proxy. |
+| `SERVER_MANAGER_UPTIME_TIMEOUT_MS` | no | `10000` | Network probe timeout. |
 | `SERVER_MANAGER_WEB_DIST` | no | `apps/web/dist` | Optional built UI location. |
 
 Operational log retention and auto-restart defaults can also be changed at runtime in **Settings**.

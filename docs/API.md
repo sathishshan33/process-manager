@@ -425,6 +425,76 @@ crash timers already scheduled may still run once; the setting is checked when s
 
 ---
 
+## Uptime
+
+The uptime monitor runs on its configured interval (60 seconds by default). Every row stores
+`intervalSeconds` so history remains correctly weighted after an interval change.
+
+### `GET /api/ping` and `GET /ping`
+
+Public liveness endpoints for the network monitor. Return `200 OK` with the body `OK` and no-cache
+headers. Point `SERVER_MANAGER_UPTIME_ENDPOINT` at a public HTTPS URL that routes to `/api/ping`.
+
+### `GET /api/uptime/status`
+
+Returns current settings and monitor status:
+
+```json
+{
+  "settings": {
+    "enabled": true,
+    "intervalSeconds": 60,
+    "endpoint": "https://example.com/api/ping",
+    "timeoutMs": 10000
+  },
+  "current": {
+    "server": "up",
+    "network": "ok",
+    "schedulerActive": true,
+    "lastCheckAt": "2026-01-01T00:00:00.000Z",
+    "lastSuccessAt": "2026-01-01T00:00:00.000Z",
+    "nextCheckAt": "2026-01-01T00:01:00.000Z",
+    "totalChecks": 1440
+  }
+}
+```
+
+### `GET /api/uptime/stats?from=...&to=...`
+
+Returns interval-weighted uptime, unknown gaps, network incidents, latency stats, and interval
+segments. Ranges are limited to 366 days.
+
+### `GET /api/uptime/timeline?from=...&to=...`
+
+Returns bucketed points with `serverUptimePercent`, `networkUptimePercent`, average latency, recorded
+checks, and missing checks. Bucket size is selected from the requested range.
+
+### `GET /api/uptime/history?from=...&to=...&page=1&limit=50`
+
+Returns paginated raw checks. `limit` is 1-200.
+
+### `PATCH /api/uptime/settings`
+
+Accepts any subset:
+
+```json
+{
+  "enabled": true,
+  "intervalSeconds": 60,
+  "endpoint": "https://example.com/api/ping",
+  "timeoutMs": 10000
+}
+```
+
+Changing the interval applies to new checks only. Existing rows retain their original interval and
+analytics continue to use it.
+
+### `POST /api/uptime/check`
+
+Runs an immediate check and returns the recorded check. Returns `409` if a check is already running.
+
+---
+
 ## WebSocket
 
 ### `GET /api/ws`
