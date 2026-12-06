@@ -112,7 +112,9 @@ Returns `OverviewResponse`:
     "uptimeSeconds": 621,
     "shutdownMode": "preserve",
     "host": "127.0.0.1",
-    "port": 8787
+    "port": 8787,
+    "cpuPercent": 0.8,
+    "memoryBytes": 96468992
   },
   "projects": [Project],
   "recentDeployments": [Deployment]

@@ -16,6 +16,12 @@ export class ResourceMonitor {
   private samplesSincePersist = 0;
   private lastSystem: SystemMetrics;
   private lastCleanup = 0;
+  private previousDaemonCpu = process.cpuUsage();
+  private previousDaemonCpuAt = Date.now();
+  private daemonMetrics = {
+    cpuPercent: 0,
+    memoryBytes: process.memoryUsage().rss,
+  };
 
   constructor(
     private readonly processes: ProcessManager,
@@ -48,7 +54,27 @@ export class ResourceMonitor {
     return this.lastSystem;
   }
 
+  getDaemonMetrics(): { cpuPercent: number; memoryBytes: number } {
+    return this.daemonMetrics;
+  }
+
+  private sampleDaemon(): void {
+    const cpu = process.cpuUsage();
+    const now = Date.now();
+    const elapsedMs = Math.max(1, now - this.previousDaemonCpuAt);
+    const deltaMicros =
+      Math.max(0, cpu.user - this.previousDaemonCpu.user) +
+      Math.max(0, cpu.system - this.previousDaemonCpu.system);
+    this.previousDaemonCpu = cpu;
+    this.previousDaemonCpuAt = now;
+    this.daemonMetrics = {
+      cpuPercent: Math.round((deltaMicros / (elapsedMs * 1000)) * 1000) / 10,
+      memoryBytes: process.memoryUsage().rss,
+    };
+  }
+
   async sampleNow(): Promise<SystemMetrics> {
+    this.sampleDaemon();
     const roots = this.processes.getManagedRootPids();
     const metrics = await this.sampler.sample(roots.map((entry) => entry.pid));
     const byPid = new Map(roots.map((entry) => [entry.pid, entry.projectId]));

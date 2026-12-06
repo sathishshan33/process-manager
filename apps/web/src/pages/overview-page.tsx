@@ -310,11 +310,15 @@ export function OverviewPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_7px_rgba(94,234,212,0.5)]" />
-                    <span className="text-[10.5px] font-medium text-muted">app-manager daemon</span>
+                    <span className="text-[10.5px] font-medium text-muted">server-manager daemon</span>
                   </div>
                   <span className="font-mono text-[9px] text-subtle">pid {daemon.pid}</span>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[9px] text-subtle">
+                  <span>CPU {formatCpu(daemon.cpuPercent)}</span>
+                  <span className="text-right">RAM {formatBytes(daemon.memoryBytes)}</span>
+                </div>
+                <div className="mt-1.5 grid grid-cols-2 gap-2 font-mono text-[9px] text-subtle">
                   <span className="truncate">{daemon.host}:{daemon.port}</span>
                   <span className="text-right">{daemon.shutdownMode} on stop</span>
                 </div>

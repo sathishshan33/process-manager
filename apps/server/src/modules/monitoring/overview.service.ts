@@ -12,6 +12,7 @@ export class OverviewService {
   ) {}
 
   daemonInfo(): DaemonInfo {
+    const metrics = this.monitor.getDaemonMetrics();
     return {
       status: 'online',
       pid: process.pid,
@@ -21,6 +22,8 @@ export class OverviewService {
       shutdownMode: config.shutdownMode,
       host: config.host,
       port: config.port,
+      cpuPercent: metrics.cpuPercent,
+      memoryBytes: metrics.memoryBytes,
     };
   }
 

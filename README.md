@@ -55,7 +55,7 @@ deployment pipeline.
 ### Dashboard
 
 - Real project counts, running/stopped/crashed states, system CPU/RAM, system uptime, daemon
-  status, per-project PID, CPU, memory, and last deployment.
+  status and its own CPU/RSS, per-project PID, CPU, memory, and last deployment.
 - Live updates over one authenticated WebSocket.
 - Quick start, stop, restart, deploy, logs, and settings actions.
 

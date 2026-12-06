@@ -186,6 +186,8 @@ export interface DaemonInfo {
   shutdownMode: 'preserve' | 'stop';
   host: string;
   port: number;
+  cpuPercent: number;
+  memoryBytes: number;
 }
 
 export interface OverviewStats {
