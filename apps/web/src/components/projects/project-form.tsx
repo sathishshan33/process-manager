@@ -1,9 +1,18 @@
 import * as React from 'react';
-import { FolderOpen, GitBranch, Plus, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  FolderOpen,
+  GitBranch,
+  Play,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import type {
   GitBranch as GitBranchType,
   ProjectCreateInput,
   ProjectDto,
+  ProjectExecutionInput,
   ProjectSourceType,
   RestartPolicy,
   RuntimeType,
@@ -13,12 +22,18 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { SectionCard } from '@/components/projects/section-card';
 import { useCreateProject } from '@/hooks/use-project-actions';
 import { cn } from '@/lib/utils';
 
 type EnvRow = { key: string; value: string };
+
+interface ExecutionRow {
+  id: string;
+  label: string;
+  command: string;
+  runner: boolean;
+}
 
 interface ProjectFormValue {
   name: string;
@@ -27,24 +42,50 @@ interface ProjectFormValue {
   branch: string;
   installDirectory: string;
   runtimeType: RuntimeType;
-  installCommand: string;
-  buildCommand: string;
-  startCommand: string;
+  executions: ExecutionRow[];
   port: string;
   environmentVariables: Record<string, string>;
   restartPolicy: RestartPolicy;
   maxRestarts: number;
   restartDelayMs: number;
   stopTimeoutMs: number;
-  installOnDeploy: boolean;
 }
 
-const RUNTIME_DEFAULTS: Record<RuntimeType, { install: string; start: string }> = {
-  node: { install: 'npm install', start: 'npm start' },
-  python: { install: 'pip install -r requirements.txt', start: 'python main.py' },
-  bun: { install: 'bun install', start: 'bun start' },
-  other: { install: '', start: '' },
+const RUNTIME_DEFAULT_EXECUTIONS: Record<
+  RuntimeType,
+  Array<Pick<ExecutionRow, 'label' | 'command' | 'runner'>>
+> = {
+  node: [
+    { label: 'Install', command: 'npm install', runner: false },
+    { label: 'Start', command: 'npm start', runner: true },
+  ],
+  python: [
+    { label: 'Install', command: 'pip install -r requirements.txt', runner: false },
+    { label: 'Start', command: 'python main.py', runner: true },
+  ],
+  bun: [
+    { label: 'Install', command: 'bun install', runner: false },
+    { label: 'Start', command: 'bun start', runner: true },
+  ],
+  other: [{ label: 'Runner', command: '', runner: true }],
 };
+
+let executionIdCounter = 0;
+
+function newExecutionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  executionIdCounter += 1;
+  return `execution-${Date.now()}-${executionIdCounter}`;
+}
+
+function defaultExecutions(runtime: RuntimeType): ExecutionRow[] {
+  return RUNTIME_DEFAULT_EXECUTIONS[runtime].map((execution) => ({
+    ...execution,
+    id: newExecutionId(),
+  }));
+}
 
 function projectToValue(project?: ProjectDto): ProjectFormValue {
   return {
@@ -54,16 +95,15 @@ function projectToValue(project?: ProjectDto): ProjectFormValue {
     branch: project?.branch ?? 'main',
     installDirectory: project?.installDirectory ?? '',
     runtimeType: project?.runtimeType ?? 'node',
-    installCommand: project?.installCommand ?? RUNTIME_DEFAULTS.node.install,
-    buildCommand: project?.buildCommand ?? '',
-    startCommand: project?.startCommand ?? RUNTIME_DEFAULTS.node.start,
+    executions: project
+      ? project.executions.map((execution) => ({ ...execution }))
+      : defaultExecutions('node'),
     port: project?.port ? String(project.port) : '',
     environmentVariables: project?.environmentVariables ?? {},
     restartPolicy: project?.restartPolicy ?? 'on-failure',
     maxRestarts: project?.maxRestarts ?? 5,
     restartDelayMs: project?.restartDelayMs ?? 2000,
     stopTimeoutMs: project?.stopTimeoutMs ?? 10000,
-    installOnDeploy: project?.installOnDeploy ?? true,
   };
 }
 
@@ -95,21 +135,74 @@ export function ProjectForm({
     setValues((current) => ({ ...current, [key]: value }));
   };
 
+  const updateExecution = (index: number, patch: Partial<ExecutionRow>) => {
+    setValues((current) => ({
+      ...current,
+      executions: current.executions.map((execution, entryIndex) =>
+        entryIndex === index ? { ...execution, ...patch } : execution,
+      ),
+    }));
+  };
+
+  const setRunner = (index: number) => {
+    setValues((current) => ({
+      ...current,
+      executions: current.executions.map((execution, entryIndex) => ({
+        ...execution,
+        runner: entryIndex === index,
+      })),
+    }));
+  };
+
+  const addExecution = () => {
+    setValues((current) => {
+      const execution: ExecutionRow = {
+        id: newExecutionId(),
+        label: `Step ${current.executions.length + 1}`,
+        command: '',
+        runner: current.executions.length === 0,
+      };
+      return { ...current, executions: [...current.executions, execution] };
+    });
+  };
+
+  const removeExecution = (index: number) => {
+    setValues((current) => {
+      const executions = current.executions.filter((_, entryIndex) => entryIndex !== index);
+      const first = executions[0];
+      if (first && !executions.some((execution) => execution.runner)) {
+        executions[0] = { ...first, runner: true };
+      }
+      return { ...current, executions };
+    });
+  };
+
+  const moveExecution = (index: number, delta: -1 | 1) => {
+    setValues((current) => {
+      const target = index + delta;
+      if (target < 0 || target >= current.executions.length) return current;
+      const executions = [...current.executions];
+      const [execution] = executions.splice(index, 1);
+      if (!execution) return current;
+      executions.splice(target, 0, execution);
+      return { ...current, executions };
+    });
+  };
+
   const changeRuntime = (runtime: RuntimeType) => {
     setValues((current) => {
-      const previousDefaults = RUNTIME_DEFAULTS[current.runtimeType];
-      const nextDefaults = RUNTIME_DEFAULTS[runtime];
+      const previousDefaults = RUNTIME_DEFAULT_EXECUTIONS[current.runtimeType];
+      const untouched =
+        current.executions.length === previousDefaults.length &&
+        current.executions.every(
+          (execution, index) =>
+            !execution.command.trim() ||
+            execution.command === previousDefaults[index]?.command,
+        );
       return {
         ...current,
         runtimeType: runtime,
-        installCommand:
-          !current.installCommand || current.installCommand === previousDefaults.install
-            ? nextDefaults.install
-            : current.installCommand,
-        startCommand:
-          !current.startCommand || current.startCommand === previousDefaults.start
-            ? nextDefaults.start
-            : current.startCommand,
+        executions: untouched ? defaultExecutions(runtime) : current.executions,
       };
     });
   };
@@ -128,7 +221,15 @@ export function ProjectForm({
           : 'Installation directory is required.',
       );
     }
-    if (!values.startCommand.trim()) return setError('Start command is required.');
+    if (values.executions.length === 0) {
+      return setError('Add at least one execution.');
+    }
+    if (values.executions.some((execution) => !execution.command.trim())) {
+      return setError('Every execution needs a command.');
+    }
+    if (values.executions.filter((execution) => execution.runner).length !== 1) {
+      return setError('Mark exactly one execution as the runner.');
+    }
     const environmentVariables: Record<string, string> = {};
     for (const row of envRows) {
       const key = row.key.trim();
@@ -139,6 +240,12 @@ export function ProjectForm({
     if (port !== null && (!Number.isInteger(port) || port < 1 || port > 65535)) {
       return setError('Port must be an integer between 1 and 65535.');
     }
+    const executions: ProjectExecutionInput[] = values.executions.map((execution) => ({
+      id: execution.id,
+      label: execution.label.trim() || undefined,
+      command: execution.command.trim(),
+      runner: execution.runner,
+    }));
     const payload: ProjectCreateInput = {
       name: values.name.trim(),
       ...(project ? {} : { sourceType: values.sourceType }),
@@ -148,16 +255,13 @@ export function ProjectForm({
         values.sourceType === 'git' ? values.branch.trim() || 'main' : 'local',
       installDirectory: values.installDirectory.trim(),
       runtimeType: values.runtimeType,
-      installCommand: values.installCommand.trim() || null,
-      buildCommand: values.buildCommand.trim() || null,
-      startCommand: values.startCommand.trim(),
+      executions,
       environmentVariables,
       port,
       restartPolicy: values.restartPolicy,
       maxRestarts: values.maxRestarts,
       restartDelayMs: values.restartDelayMs,
       stopTimeoutMs: values.stopTimeoutMs,
-      installOnDeploy: values.installOnDeploy,
     };
     try {
       await onSubmit(payload);
@@ -173,7 +277,7 @@ export function ProjectForm({
         description={
           values.sourceType === 'git'
             ? 'Git projects clone into SERVER_MANAGER_PROJECTS_ROOT and pull the selected branch on every deploy.'
-            : 'Local projects use an existing folder directly. Corral runs install/build/start commands but never clones, fetches, or pulls.'
+            : 'Local projects use an existing folder directly. Server-manager runs your executions in it but never clones, fetches, or pulls.'
         }
       >
         <div className="grid grid-cols-2 gap-2">
@@ -307,61 +411,117 @@ export function ProjectForm({
       </SectionCard>
 
       <SectionCard
-        title="Commands"
-        description="Commands run directly through spawn, never through a shell. Pipes, &&, and redirections are rejected."
+        title="Executions"
+        description="Commands run top to bottom during deployment. Exactly one is the runner — the long-lived main process started after every other execution finishes. Commands are spawned directly, never through a shell."
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Install command" hint="Optional">
-            <Input
-              value={values.installCommand}
-              onChange={(event) => update('installCommand', event.target.value)}
-              placeholder="npm install"
-              spellCheck={false}
-              className="font-mono text-[12px]"
-            />
-          </Field>
-          <Field label="Build command" hint="Optional">
-            <Input
-              value={values.buildCommand}
-              onChange={(event) => update('buildCommand', event.target.value)}
-              placeholder="npm run build"
-              spellCheck={false}
-              className="font-mono text-[12px]"
-            />
-          </Field>
+        <div className="space-y-2">
+          {values.executions.length === 0 ? (
+            <div className="rounded-md border border-dashed border-line px-4 py-5 text-center text-[11.5px] text-subtle">
+              No executions configured. Add one and mark it as the runner.
+            </div>
+          ) : (
+            values.executions.map((execution, index) => (
+              <div
+                key={execution.id}
+                className={cn(
+                  'rounded-md border p-2.5 transition-colors',
+                  execution.runner
+                    ? 'border-accent/25 bg-accent/[0.035]'
+                    : 'border-line bg-white/[0.012]',
+                )}
+              >
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                  <div className="flex shrink-0 items-center gap-0.5 sm:pt-0.5">
+                    <button
+                      type="button"
+                      aria-label={`Move execution ${index + 1} up`}
+                      disabled={index === 0}
+                      onClick={() => moveExecution(index, -1)}
+                      className="grid h-6 w-5 place-items-center rounded text-subtle/70 transition-colors hover:bg-white/[0.06] hover:text-muted disabled:pointer-events-none disabled:opacity-25"
+                    >
+                      <ChevronUp className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move execution ${index + 1} down`}
+                      disabled={index === values.executions.length - 1}
+                      onClick={() => moveExecution(index, 1)}
+                      className="grid h-6 w-5 place-items-center rounded text-subtle/70 transition-colors hover:bg-white/[0.06] hover:text-muted disabled:pointer-events-none disabled:opacity-25"
+                    >
+                      <ChevronDown className="h-3 w-3" />
+                    </button>
+                    <span className="w-5 text-center font-mono text-[9px] text-subtle/80">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                  </div>
+                  <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+                    <Input
+                      aria-label={`Execution ${index + 1} label`}
+                      value={execution.label}
+                      onChange={(event) => updateExecution(index, { label: event.target.value })}
+                      placeholder="Label"
+                      className="text-[12px]"
+                    />
+                    <Input
+                      aria-label={`Execution ${index + 1} command`}
+                      value={execution.command}
+                      onChange={(event) => updateExecution(index, { command: event.target.value })}
+                      placeholder="npm run build"
+                      spellCheck={false}
+                      className="font-mono text-[12px]"
+                    />
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={execution.runner}
+                      aria-label={
+                        execution.runner
+                          ? `Execution ${index + 1} is the runner`
+                          : `Make execution ${index + 1} the runner`
+                      }
+                      title="Exactly one execution is the runner — the long-lived main process."
+                      onClick={() => setRunner(index)}
+                      className={cn(
+                        'inline-flex h-8 items-center gap-1.5 rounded-[4px] border px-2 text-[10px] font-medium transition-colors',
+                        execution.runner
+                          ? 'border-accent/40 bg-accent/15 text-accent'
+                          : 'border-line text-subtle hover:border-line-strong hover:text-muted',
+                      )}
+                    >
+                      <Play className="h-3 w-3" />
+                      Runner
+                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => removeExecution(index)}
+                      aria-label={`Remove execution ${index + 1}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+                {execution.runner ? (
+                  <p className="mt-1.5 text-[9.5px] leading-4 text-subtle sm:pl-[74px]">
+                    Long-lived main process. Every non-runner execution finishes first, then the
+                    runner starts.
+                  </p>
+                ) : null}
+              </div>
+            ))
+          )}
+          <Button type="button" variant="outline" size="sm" onClick={addExecution}>
+            <Plus className="h-3.5 w-3.5" />
+            Add execution
+          </Button>
         </div>
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_150px]">
-          <Field label="Start command" required>
-            <Input
-              value={values.startCommand}
-              onChange={(event) => update('startCommand', event.target.value)}
-              placeholder="npm start"
-              spellCheck={false}
-              className="font-mono text-[12px]"
-            />
-          </Field>
-          <Field label="Port" hint="Optional">
-            <Input
-              value={values.port}
-              onChange={(event) => update('port', event.target.value)}
-              placeholder="3000"
-              inputMode="numeric"
-              className="font-mono text-[12px]"
-            />
-          </Field>
-        </div>
-        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-md border border-line px-3.5 py-3">
-          <span>
-            <span className="block text-[12px] text-ink">Install dependencies on every deploy</span>
-            <span className="mt-0.5 block text-[11px] text-subtle">
-              You can override this per deployment.
-            </span>
-          </span>
-          <Switch
-            checked={values.installOnDeploy}
-            onCheckedChange={(checked) => update('installOnDeploy', checked)}
-          />
-        </label>
+        <p className="rounded-md border border-line/70 bg-white/[0.012] px-3 py-2 text-[10px] leading-5 text-subtle">
+          Deploy runs every one-shot execution in order, then starts the runner. Start and Restart
+          only launch the runner; they do not rerun one-shot executions.
+        </p>
       </SectionCard>
 
       <SectionCard
@@ -433,7 +593,16 @@ export function ProjectForm({
         title="Process supervision"
         description="Controls how Server-manager restarts the application after unexpected exits."
       >
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Port" hint="Optional">
+            <Input
+              value={values.port}
+              onChange={(event) => update('port', event.target.value)}
+              placeholder="3000"
+              inputMode="numeric"
+              className="font-mono text-[12px]"
+            />
+          </Field>
           <Field label="Restart policy">
             <Select
               value={values.restartPolicy}

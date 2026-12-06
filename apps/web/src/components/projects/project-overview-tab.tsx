@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useProjectDeployments } from '@/hooks/use-queries';
 import {
+  cn,
   compactHash,
   formatBytes,
   formatCpu,
@@ -107,10 +108,49 @@ export function ProjectOverviewTab({
               <InfoPair label="Last exit code" value={runtime.lastExitCode === null ? '-' : String(runtime.lastExitCode)} mono />
               <InfoPair label="Last signal" value={runtime.lastExitSignal ?? '-'} mono />
               <div className="sm:col-span-2">
-                <div className="mb-1.5 text-[9px] uppercase tracking-[0.07em] text-subtle">Start command</div>
-                <code className="block overflow-x-auto rounded border border-line bg-[#080a0c] px-2.5 py-2 font-mono text-[10.5px] text-muted">
-                  {project.startCommand}
-                </code>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <div className="text-[9px] uppercase tracking-[0.07em] text-subtle">Executions</div>
+                  <div className="text-[9px] text-subtle">
+                    {project.executions.length} configured · runner starts last
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  {project.executions.map((execution, index) => (
+                    <div
+                      key={execution.id}
+                      className={cn(
+                        'rounded border px-2.5 py-2',
+                        execution.runner
+                          ? 'border-accent/25 bg-accent/[0.04]'
+                          : 'border-line bg-[#080a0c]',
+                      )}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[9px] text-subtle">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <span className="truncate text-[10.5px] text-muted">{execution.label}</span>
+                        <span
+                          className={cn(
+                            'ml-auto shrink-0 rounded border px-1 font-mono text-[8px] uppercase tracking-wide',
+                            execution.runner
+                              ? 'border-accent/30 text-accent'
+                              : 'border-line text-subtle',
+                          )}
+                        >
+                          {execution.runner ? 'runner' : 'one-shot'}
+                        </span>
+                      </div>
+                      <code className="mt-1 block overflow-x-auto whitespace-nowrap font-mono text-[10px] text-subtle">
+                        {execution.command}
+                      </code>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[9.5px] leading-4 text-subtle">
+                  Deploy runs one-shot executions in order, then starts the runner. Start and
+                  Restart only launch the runner.
+                </p>
               </div>
             </CardContent>
           </Card>

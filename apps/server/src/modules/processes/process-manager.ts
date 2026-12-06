@@ -18,6 +18,7 @@ import {
 } from '../../lib/process-identity.js';
 import type { ProjectRow, ProcessSessionRow } from '../../db/schema.js';
 import { findProjectRow, listProjectRows, setDesiredState } from '../projects/projects.repository.js';
+import { parseExecutions, requireRunnerExecution } from '../projects/executions.js';
 import { LogManager } from '../logs/log-manager.js';
 import {
   countSessionsByProject,
@@ -411,7 +412,8 @@ export class ProcessManager {
       );
     });
 
-    const parsed = parseCommand(project.startCommand, 'Start command');
+    const runner = requireRunnerExecution(parseExecutions(project.executions), project.name);
+    const parsed = parseCommand(runner.command, `Runner execution "${runner.label}"`);
     let environment: Record<string, string>;
     try {
       environment = decryptJson(project.environmentVariables);

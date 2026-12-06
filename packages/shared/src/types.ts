@@ -46,6 +46,26 @@ export type ProcessStatus = (typeof PROCESS_STATUSES)[number];
 export const LOG_TYPES = ['stdout', 'stderr', 'system'] as const;
 export type LogType = (typeof LOG_TYPES)[number];
 
+/**
+ * One command in a project's deploy pipeline. Commands run top-to-bottom during
+ * a deployment. Exactly one execution is the runner: it is the long-lived main
+ * process, started after every non-runner execution has finished.
+ */
+export interface ProjectExecution {
+  id: string;
+  label: string;
+  command: string;
+  runner: boolean;
+}
+
+export interface ProjectExecutionInput {
+  /** Reused when editing an existing execution; generated when omitted. */
+  id?: string;
+  label?: string;
+  command: string;
+  runner?: boolean;
+}
+
 export interface ProjectDto {
   id: string;
   name: string;
@@ -55,9 +75,8 @@ export interface ProjectDto {
   branch: string;
   installDirectory: string;
   runtimeType: RuntimeType;
-  installCommand: string | null;
-  buildCommand: string | null;
-  startCommand: string;
+  /** Ordered deploy pipeline. Exactly one entry has runner = true. */
+  executions: ProjectExecution[];
   /** Secret values are always returned masked by the API. */
   environmentVariables: Record<string, string>;
   port: number | null;
@@ -66,7 +85,6 @@ export interface ProjectDto {
   maxRestarts: number;
   restartDelayMs: number;
   stopTimeoutMs: number;
-  installOnDeploy: boolean;
   /** Manual position in the Projects view; lower values render first. */
   sortOrder: number;
   lastCommitHash: string | null;
@@ -291,8 +309,6 @@ export interface DeployRequest {
   commitHash?: string;
   /** Overwrite local changes. Requires an explicit user choice in the UI. */
   force?: boolean;
-  /** Override the project's install-on-deploy setting for one run. */
-  installDependencies?: boolean;
 }
 
 export interface ProjectCreateInput {
@@ -304,16 +320,14 @@ export interface ProjectCreateInput {
   branch?: string;
   installDirectory: string;
   runtimeType: RuntimeType;
-  installCommand?: string | null;
-  buildCommand?: string | null;
-  startCommand: string;
+  /** Ordered pipeline; exactly one entry must be the runner. */
+  executions: ProjectExecutionInput[];
   environmentVariables?: Record<string, string>;
   port?: number | null;
   restartPolicy?: RestartPolicy;
   maxRestarts?: number;
   restartDelayMs?: number;
   stopTimeoutMs?: number;
-  installOnDeploy?: boolean;
 }
 
 export type ProjectUpdateInput = Partial<Omit<ProjectCreateInput, 'sourceType'>>;

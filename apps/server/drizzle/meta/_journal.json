@@ -50,6 +50,13 @@
       "when": 1796567461634,
       "tag": "0006_project_sort_order",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1796573541839,
+      "tag": "0007_project_executions",
+      "breakpoints": true
     }
   ]
 }

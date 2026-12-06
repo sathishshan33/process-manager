@@ -151,9 +151,11 @@ name).
   "branch": "main",
   "installDirectory": "/home/user/Server/my-api",
   "runtimeType": "node",
-  "installCommand": "npm install",
-  "buildCommand": "npm run build",
-  "startCommand": "npm start",
+  "executions": [
+    { "id": "uuid", "label": "Install", "command": "npm install", "runner": false },
+    { "id": "uuid", "label": "Build", "command": "npm run build", "runner": false },
+    { "id": "uuid", "label": "Start", "command": "npm start", "runner": true }
+  ],
   "environmentVariables": { "API_KEY": "••••••••" },
   "port": 3000,
   "desiredState": "running",
@@ -161,7 +163,6 @@ name).
   "maxRestarts": 5,
   "restartDelayMs": 2000,
   "stopTimeoutMs": 10000,
-  "installOnDeploy": true,
   "sortOrder": 0,
   "lastCommitHash": "abc123…",
   "lastCommitMessage": "feat: …",
@@ -188,6 +189,12 @@ name).
 Environment values are **always masked**. Submit `••••••••` for an existing key to preserve its
 stored value.
 
+`executions` is the ordered deploy pipeline. During a deployment every entry with `runner: false`
+runs once, top to bottom. The single entry with `runner: true` is the long-lived main process:
+Server-manager starts it after all one-shot executions finish and supervises it (start/restart only
+launch the runner; they do not rerun one-shot executions). Exactly one runner is required per
+project.
+
 ### `PUT /api/projects/order`
 
 Persists the manual project order used by the Projects view (cards and table) and the Overview tab.
@@ -210,23 +217,25 @@ set returns `409` so stale clients cannot drop or duplicate rows.
   "branch": "main",
   "installDirectory": "$HOME/Server/my-api",
   "runtimeType": "node",
-  "installCommand": "npm install",
-  "buildCommand": "npm run build",
-  "startCommand": "npm start",
+  "executions": [
+    { "label": "Install", "command": "npm install", "runner": false },
+    { "label": "Build", "command": "npm run build", "runner": false },
+    { "label": "Start", "command": "npm start", "runner": true }
+  ],
   "environmentVariables": { "PORT": "3000" },
   "port": 3000,
   "restartPolicy": "on-failure",
   "maxRestarts": 5,
   "restartDelayMs": 2000,
-  "stopTimeoutMs": 10000,
-  "installOnDeploy": true
+  "stopTimeoutMs": 10000
 }
 ```
 
 `sourceType` is `git` (default) or `local`. For `git`, `repositoryUrl` and `branch` are required and
 the install directory must be inside `SERVER_MANAGER_PROJECTS_ROOT`. For `local`, point
 `installDirectory` at an existing absolute directory anywhere on the host; Git fields are ignored.
-`runtimeType` is one of `node | python | bun | other`. Returns `201` with the project.
+`runtimeType` is one of `node | python | bun | other`. `executions` requires at least one entry and
+exactly one runner; ids are generated when omitted. Returns `201` with the project.
 
 ### `GET /api/projects/:id`
 
@@ -276,7 +285,6 @@ policy is applied independently.
 ```json
 {
   "force": false,
-  "installDependencies": true,
   "commitHash": "optional-7-to-40-char-hex"
 }
 ```
@@ -286,9 +294,11 @@ streamed over WebSocket as the deployment runs. If the working tree is dirty and
 the endpoint returns `409 git_dirty_worktree`. Setting `commitHash` checks out that commit in
 detached HEAD mode for a rollback deploy.
 
-For `sourceType: "local"`, Corral validates the existing directory and runs install/build/start.
-It skips clone, fetch, checkout, and pull entirely. `commitHash` is rejected for local projects and
-`force` is ignored. If the local folder is a Git checkout, its current commit is recorded as
+Deployments run the project's non-runner executions in order, then start the runner. A project
+without a runner cannot be deployed (`409 runner_missing`). For `sourceType: "local"`, Corral
+validates the existing directory, runs the execution pipeline, and skips clone, fetch, checkout, and
+pull entirely. `commitHash` is rejected for local projects and `force` is ignored. If the local
+folder is a Git checkout, its current commit is recorded as
 read-only metadata.
 
 ### `GET /api/projects/:id/deployments`

@@ -12,6 +12,17 @@ import { requireAuth } from '../auth/auth.service.js';
 
 const envSchema = z.record(z.string().max(128), z.string().max(16_384));
 
+const executionSchema = z
+  .object({
+    id: z.string().min(1).max(64).optional(),
+    label: z.string().max(120).optional(),
+    command: z.string().min(1).max(4096),
+    runner: z.boolean().optional(),
+  })
+  .strict();
+
+const executionsSchema = z.array(executionSchema).min(1).max(50);
+
 const createSchema = z
   .object({
     name: z.string().min(2).max(80),
@@ -20,16 +31,13 @@ const createSchema = z
     branch: z.string().min(1).max(255).optional(),
     installDirectory: z.string().min(1).max(4096),
     runtimeType: z.enum(['node', 'python', 'bun', 'other']),
-    installCommand: z.string().max(4096).nullable().optional(),
-    buildCommand: z.string().max(4096).nullable().optional(),
-    startCommand: z.string().min(1).max(4096),
+    executions: executionsSchema,
     environmentVariables: envSchema.optional(),
     port: z.number().int().min(1).max(65535).nullable().optional(),
     restartPolicy: z.enum(['always', 'on-failure', 'never']).optional(),
     maxRestarts: z.number().int().min(0).max(100).optional(),
     restartDelayMs: z.number().int().min(0).max(300_000).optional(),
     stopTimeoutMs: z.number().int().min(500).max(120_000).optional(),
-    installOnDeploy: z.boolean().optional(),
   })
   .strict();
 
@@ -42,16 +50,13 @@ const updateSchema = z
     branch: z.string().min(1).max(255).optional(),
     installDirectory: z.string().min(1).max(4096).optional(),
     runtimeType: z.enum(['node', 'python', 'bun', 'other']).optional(),
-    installCommand: z.string().max(4096).nullable().optional(),
-    buildCommand: z.string().max(4096).nullable().optional(),
-    startCommand: z.string().min(1).max(4096).optional(),
+    executions: executionsSchema.optional(),
     environmentVariables: envSchema.optional(),
     port: z.number().int().min(1).max(65535).nullable().optional(),
     restartPolicy: z.enum(['always', 'on-failure', 'never']).optional(),
     maxRestarts: z.number().int().min(0).max(100).optional(),
     restartDelayMs: z.number().int().min(0).max(300_000).optional(),
     stopTimeoutMs: z.number().int().min(500).max(120_000).optional(),
-    installOnDeploy: z.boolean().optional(),
   })
   .strict();
 
@@ -59,7 +64,6 @@ const deploySchema = z
   .object({
     commitHash: z.string().regex(/^[0-9a-f]{7,40}$/i).optional(),
     force: z.boolean().optional(),
-    installDependencies: z.boolean().optional(),
   })
   .strict()
   .default({});

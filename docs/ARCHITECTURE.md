@@ -112,9 +112,22 @@ A project has a source type:
   `SERVER_MANAGER_PROJECTS_ROOT`; deploy verifies the origin, fetches, checks out a branch or
   historical commit, and fast-forwards.
 - **local** — Corral points at an existing absolute directory anywhere on the host. It validates the
-  folder, runs install/build commands in place, then restarts the process. It never clones, fetches,
+  folder, runs the execution pipeline in place, then starts the runner. It never clones, fetches,
   pulls, checks out, or overwrites files. If the folder is itself a Git repository, the current
   commit is recorded as read-only metadata.
+
+## Executions
+
+Each project stores an ordered JSON array of executions. An execution has a label, a command, and a
+`runner` flag. Exactly one execution per project is the runner.
+
+- During **deploy**, every non-runner execution runs once, in array order. If one fails, the
+  deployment fails before the old process is stopped.
+- The runner is the long-lived process supervised by the process manager. It is started after all
+  one-shot executions finish.
+- **Start**, **Restart**, crash recovery, and auto-restart launch only the runner; they do not rerun
+  one-shot executions.
+- Startup adopts existing runner processes after a daemon restart exactly as before.
 
 ## Deployment pipeline
 
@@ -128,10 +141,9 @@ validate project and decrypt env
   → refuse dirty tree unless force
   → checkout branch or historical commit
   → fast-forward pull
-  → install dependencies (optional per deploy)
-  → build
+  → run each non-runner execution in order
   → stop current process
-  → set desired running and start new process
+  → set desired running and start the runner
   → persist commit hash/message/time and deployment logs
 ```
 
@@ -142,10 +154,9 @@ validate project, source directory, and decrypt env
   → create deployment record
   → validate existing local folder
   → (optional) read current Git commit as metadata only
-  → install dependencies (optional per deploy)
-  → build
+  → run each non-runner execution in order
   → stop current process
-  → set desired running and start new process
+  → set desired running and start the runner
   → persist deployment time and logs
 ```
 

@@ -76,8 +76,8 @@ export function ProjectConfigurationTab({ project }: { project: ProjectDto }) {
               <GitCell icon={Check} label="Deploy mode" value="Local folder (read-only Git)" />
             </div>
             <p className="text-[10px] leading-5 text-subtle">
-              Install/build commands run in this folder, then the process restarts. Update the folder
-              contents through your own Git workflow before deploying.
+              Configured executions run in this folder during deployment, then the runner restarts.
+              Update the folder contents through your own Git workflow before deploying.
               {project.lastDeployedAt ? ` Last deployed ${relativeTime(project.lastDeployedAt)}.` : ''}
             </p>
           </>

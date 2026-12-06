@@ -15,6 +15,10 @@ import { LogManager, cleanLogLine } from '../logs/log-manager.js';
 import { ProcessManager } from '../processes/process-manager.js';
 import { findProjectRow, saveDeploymentMetadata, setDesiredState } from '../projects/projects.repository.js';
 import {
+  parseExecutions,
+  requireRunnerExecution,
+} from '../projects/executions.js';
+import {
   finishDeployment,
   getDeployment,
   insertDeployment,
@@ -45,6 +49,10 @@ export class DeploymentManager {
       const secrets = Object.values(environment);
       this.logs.configureProject(project.id, environment);
 
+      const executions = parseExecutions(project.executions);
+      const runner = requireRunnerExecution(executions, project.name);
+      const oneShotExecutions = executions.filter((execution) => !execution.runner);
+
       const deploymentId = newId();
       await insertDeployment({
         id: deploymentId,
@@ -54,7 +62,6 @@ export class DeploymentManager {
         options: {
           commitHash: request.commitHash ?? null,
           force: project.sourceType === 'git' ? (request.force ?? false) : false,
-          installDependencies: request.installDependencies ?? project.installOnDeploy,
         },
       });
       await markDeploymentRunning(deploymentId);
@@ -95,6 +102,14 @@ export class DeploymentManager {
         void append(stream, line);
       });
 
+      // 3 source-preparation steps + one per non-runner execution + stop/start/record.
+      const totalSteps = 6 + oneShotExecutions.length;
+      let stepNumber = 0;
+      const nextStep = async (message: string): Promise<void> => {
+        stepNumber += 1;
+        await append('system', `Step ${stepNumber}/${totalSteps}: ${message}`);
+      };
+
       try {
         await append('system', `Deployment ${deploymentId} started for ${project.name}.`);
         const directory = project.installDirectory;
@@ -106,13 +121,10 @@ export class DeploymentManager {
               'Local projects do not support deploying a Git commit. Update the folder contents directly.',
             );
           }
-          await append('system', 'Step 1/8: local project source selected…');
-          await append('system', `Step 2/8: validating local directory: ${directory}`);
+          await nextStep('local project source selected…');
+          await nextStep(`validating local directory: ${directory}`);
           await validateLocalProjectDirectory(directory);
-          await append(
-            'system',
-            'Step 3/8: local folder: clone, fetch, and checkout are skipped.',
-          );
+          await nextStep('local folder: clone, fetch, and checkout are skipped.');
           commit = { hash: null, message: null };
           if (await this.git.isRepository(directory)) {
             const localGit = await this.git.currentCommit(directory).catch(() => null);
@@ -125,7 +137,7 @@ export class DeploymentManager {
             }
           }
         } else {
-          await append('system', 'Step 1/8: checking repository…');
+          await nextStep('checking repository…');
           await this.git.clone({
             repositoryUrl: project.repositoryUrl,
             branch: project.branch,
@@ -135,8 +147,8 @@ export class DeploymentManager {
             },
           });
 
-          await append('system', 'Step 2/8: fetching latest Git changes…');
-          await append('system', 'Step 3/8: checking out selected revision…');
+          await nextStep('fetching latest Git changes…');
+          await nextStep('checking out selected revision…');
           commit = await this.git.deployCheckout({
             directory,
             branch: project.branch,
@@ -148,34 +160,21 @@ export class DeploymentManager {
           });
         }
 
-        const installDependencies = request.installDependencies ?? project.installOnDeploy;
-        if (project.installCommand && installDependencies) {
-          await append('system', `Step 4/8: installing dependencies: ${project.installCommand}`);
-          await this.runProjectCommand(project, project.installCommand, environment, logStreamer);
-        } else {
-          await append(
-            'system',
-            installDependencies
-              ? 'Step 4/8: no install command configured; skipped.'
-              : 'Step 4/8: dependency installation disabled for this deployment; skipped.',
+        for (const [index, execution] of oneShotExecutions.entries()) {
+          await nextStep(
+            `execution ${index + 1}/${oneShotExecutions.length} "${execution.label}": ${execution.command}`,
           );
+          await this.runProjectCommand(project, execution.command, environment, logStreamer);
         }
 
-        if (project.buildCommand) {
-          await append('system', `Step 5/8: building: ${project.buildCommand}`);
-          await this.runProjectCommand(project, project.buildCommand, environment, logStreamer);
-        } else {
-          await append('system', 'Step 5/8: no build command configured; skipped.');
-        }
-
-        await append('system', 'Step 6/8: stopping the current process if necessary…');
+        await nextStep('stopping the current process if necessary…');
         await this.processes.stopForDeploy(project, 'Stopping current process for deployment…');
 
-        await append('system', 'Step 7/8: starting the new process…');
+        await nextStep(`starting runner "${runner.label}": ${runner.command}`);
         await setDesiredState(project.id, 'running');
         await this.processes.start(project.id);
 
-        await append('system', 'Step 8/8: saving deployment metadata…');
+        await nextStep('saving deployment metadata…');
         const completed = new Date();
         await append(
           'system',

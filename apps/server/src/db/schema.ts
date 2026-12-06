@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
-  boolean,
   datetime,
   float,
   index,
@@ -25,9 +24,8 @@ export const projects = mysqlTable(
     installDirectory: varchar('install_directory', { length: 4096 }).notNull(),
     sourceType: mysqlEnum('source_type', ['git', 'local']).notNull().default('git'),
     runtimeType: mysqlEnum('runtime_type', ['node', 'python', 'bun', 'other']).notNull(),
-    installCommand: text('install_command'),
-    buildCommand: text('build_command'),
-    startCommand: text('start_command').notNull(),
+    /** Ordered JSON array of ProjectExecution entries. Exactly one is the runner. */
+    executions: longtext('executions').notNull(),
     /** AES-256-GCM encrypted JSON. Never stored or returned as plaintext. */
     environmentVariables: longtext('environment_variables').notNull(),
     port: int('port'),
@@ -38,7 +36,6 @@ export const projects = mysqlTable(
     maxRestarts: int('max_restarts').notNull().default(5),
     restartDelayMs: int('restart_delay_ms').notNull().default(2000),
     stopTimeoutMs: int('stop_timeout_ms').notNull().default(10000),
-    installOnDeploy: boolean('install_on_deploy').notNull().default(true),
     /** Manual position in the Projects view; ties fall back to name. */
     sortOrder: int('sort_order').notNull().default(0),
     lastCommitHash: varchar('last_commit_hash', { length: 64 }),

@@ -80,14 +80,12 @@ export function useDeployProject() {
     mutationFn: async ({
       projectId,
       force,
-      installDependencies,
       commitHash,
     }: {
       projectId: string;
       force?: boolean;
-      installDependencies?: boolean;
       commitHash?: string;
-    }) => api.projects.deploy(projectId, { force, installDependencies, commitHash }),
+    }) => api.projects.deploy(projectId, { force, commitHash }),
     onSuccess: (deployment: DeploymentDto) => {
       void queryClient.invalidateQueries({ queryKey: ['overview'] });
       void queryClient.invalidateQueries({ queryKey: ['projects'] });

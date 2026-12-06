@@ -46,7 +46,6 @@ export function DeployDialog({
 }) {
   const deploy = useDeployProject();
   const { subscribeDeploymentLogs } = useRealtime();
-  const [installDependencies, setInstallDependencies] = React.useState(project.installOnDeploy);
   const [force, setForce] = React.useState(false);
   const [showOptions, setShowOptions] = React.useState(true);
   const [phase, setPhase] = React.useState<Phase>('idle');
@@ -54,16 +53,26 @@ export function DeployDialog({
   const [lines, setLines] = React.useState<StreamLine[]>([]);
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
+  const runner = project.executions.find((execution) => execution.runner);
+  const oneShotExecutions = project.executions.filter((execution) => !execution.runner);
+  const pipeline = [
+    project.sourceType === 'git' ? 'clone / verify' : 'validate folder',
+    ...(project.sourceType === 'git' ? ['fetch', 'checkout'] : []),
+    ...oneShotExecutions.map((execution) => execution.label),
+    'stop current',
+    `start ${runner?.label ?? 'runner'}`,
+    'record',
+  ];
+
   React.useEffect(() => {
     if (open) {
       setPhase('idle');
       setError(null);
       setLines([]);
-      setInstallDependencies(project.installOnDeploy);
       setForce(false);
       setShowOptions(true);
     }
-  }, [open, project.installOnDeploy, commitHash]);
+  }, [open, commitHash]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -89,7 +98,6 @@ export function DeployDialog({
     setShowOptions(false);
     try {
       const request: DeployRequest = {
-        installDependencies,
         ...(project.sourceType === 'git' && force ? { force: true } : {}),
         ...(project.sourceType === 'git' && commitHash ? { commitHash } : {}),
       };
@@ -124,10 +132,10 @@ export function DeployDialog({
               <DialogTitle>Deploy {project.name}</DialogTitle>
               <DialogDescription className="mt-0.5">
                 {project.sourceType === 'local'
-                  ? 'Run install/build commands in the local folder, then restart the process.'
+                  ? `Run ${oneShotExecutions.length} one-shot execution${oneShotExecutions.length === 1 ? '' : 's'}, then start ${runner?.label ?? 'the runner'}.`
                   : commitHash
-                    ? `Redeploy commit ${commitHash.slice(0, 8)} from ${project.branch}.`
-                    : `Build and restart from branch ${project.branch}.`}
+                    ? `Redeploy commit ${commitHash.slice(0, 8)} from ${project.branch}, then start ${runner?.label ?? 'the runner'}.`
+                    : `Build and restart from branch ${project.branch}, then start ${runner?.label ?? 'the runner'}.`}
               </DialogDescription>
             </div>
           </div>
@@ -162,21 +170,6 @@ export function DeployDialog({
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-white/[0.015] px-3.5 py-3">
-                  <div>
-                    <Label className="normal-case tracking-normal text-[12px] text-ink">
-                      Install dependencies
-                    </Label>
-                    <p className="mt-0.5 text-[11px] text-subtle">
-                      Run the project install command before building.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={installDependencies}
-                    onCheckedChange={setInstallDependencies}
-                    disabled={!project.installCommand}
-                  />
-                </div>
                 {project.sourceType === 'git' ? (
                   <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-white/[0.015] px-3.5 py-3">
                     <div>
@@ -204,20 +197,21 @@ export function DeployDialog({
                   Pipeline
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
-                  {(project.sourceType === 'git'
-                    ? ['clone / verify', 'fetch', 'checkout', 'install', 'build', 'stop', 'start', 'record']
-                    : ['validate folder', 'install', 'build', 'stop', 'start', 'record']
-                  ).map((step, index, steps) => (
-                    <React.Fragment key={step}>
+                  {pipeline.map((step, index) => (
+                    <React.Fragment key={`${step}-${index}`}>
                       <span className="rounded border border-line bg-elevated/50 px-1.5 py-0.5 font-mono text-[9.5px]">
                         {step}
                       </span>
-                      {index < steps.length - 1 ? (
+                      {index < pipeline.length - 1 ? (
                         <ChevronDown className="h-2.5 w-2.5 -rotate-90 text-subtle/60" />
                       ) : null}
                     </React.Fragment>
                   ))}
                 </div>
+                <p className="mt-2 text-[10px] leading-5 text-subtle">
+                  One-shot executions run once and exit. The runner is the long-lived process
+                  supervised by Server-manager.
+                </p>
               </div>
             </div>
           ) : (

@@ -24,12 +24,16 @@ import {
   validateLocalProjectDirectory,
   validateProjectDirectory,
 } from '../../lib/paths.js';
-import { assertValidCommand } from '../../lib/command.js';
 import type { ProjectRow } from '../../db/schema.js';
 import { validateRepositoryUrl } from '../git/git-manager.js';
 import { LogManager } from '../logs/log-manager.js';
 import { ProcessManager } from '../processes/process-manager.js';
 import type { SettingsService } from '../settings/settings.service.js';
+import {
+  normalizeExecutions,
+  parseExecutions,
+  serializeExecutions,
+} from './executions.js';
 import {
   deleteProjectRow,
   findProjectByDirectory,
@@ -115,10 +119,7 @@ export class ProjectsService {
     if (!RUNTIME_TYPES.includes(input.runtimeType)) {
       throw new ValidationError('Unsupported runtime type');
     }
-    assertValidCommand(input.startCommand, 'Start command');
-    assertValidCommand(input.installCommand, 'Install command');
-    assertValidCommand(input.buildCommand, 'Build command');
-    if (!input.startCommand?.trim()) throw new ValidationError('Start command is required');
+    const executions = normalizeExecutions(input.executions);
     const environment = validateEnvironmentVariables(input.environmentVariables);
     const port = normalizePort(input.port);
     const restartPolicy = input.restartPolicy ?? 'on-failure';
@@ -137,9 +138,7 @@ export class ProjectsService {
       installDirectory: directory,
       sourceType,
       runtimeType: input.runtimeType,
-      installCommand: blankToNull(input.installCommand),
-      buildCommand: blankToNull(input.buildCommand),
-      startCommand: input.startCommand.trim(),
+      executions: serializeExecutions(executions),
       environmentVariables: encryptJson(environment),
       port,
       desiredState: 'stopped',
@@ -151,7 +150,6 @@ export class ProjectsService {
         500,
         120_000,
       ),
-      installOnDeploy: input.installOnDeploy ?? true,
       sortOrder: await nextProjectSortOrder(),
       createdAt: now,
       updatedAt: now,
@@ -194,12 +192,8 @@ export class ProjectsService {
     if (existing.sourceType === 'git' && input.branch !== undefined) {
       normalizeBranch(input.branch);
     }
-    if (input.startCommand !== undefined) {
-      assertValidCommand(input.startCommand, 'Start command');
-      if (!input.startCommand.trim()) throw new ValidationError('Start command is required');
-    }
-    assertValidCommand(input.installCommand, 'Install command');
-    assertValidCommand(input.buildCommand, 'Build command');
+    const executions =
+      input.executions !== undefined ? normalizeExecutions(input.executions) : undefined;
     if (input.runtimeType !== undefined && !RUNTIME_TYPES.includes(input.runtimeType)) {
       throw new ValidationError('Unsupported runtime type');
     }
@@ -227,9 +221,7 @@ export class ProjectsService {
     }
     if (input.installDirectory !== undefined) patch.installDirectory = directory;
     if (input.runtimeType !== undefined) patch.runtimeType = input.runtimeType;
-    if (input.installCommand !== undefined) patch.installCommand = blankToNull(input.installCommand);
-    if (input.buildCommand !== undefined) patch.buildCommand = blankToNull(input.buildCommand);
-    if (input.startCommand !== undefined) patch.startCommand = input.startCommand.trim();
+    if (executions) patch.executions = serializeExecutions(executions);
     if (input.environmentVariables !== undefined) {
       patch.environmentVariables = encryptJson(
         mergeMaskedEnvironment(this.safeEnvironment(existing), input.environmentVariables),
@@ -242,7 +234,6 @@ export class ProjectsService {
       patch.restartDelayMs = clamp(input.restartDelayMs, 0, 300_000);
     if (input.stopTimeoutMs !== undefined)
       patch.stopTimeoutMs = clamp(input.stopTimeoutMs, 500, 120_000);
-    if (input.installOnDeploy !== undefined) patch.installOnDeploy = input.installOnDeploy;
     const row = await updateProjectRow(id, patch);
     if (!row) throw new AppError('Project not found', { statusCode: 404, code: 'not_found' });
     return this.toDto(row);
@@ -324,9 +315,7 @@ export class ProjectsService {
       branch: row.branch,
       installDirectory: row.installDirectory,
       runtimeType: row.runtimeType,
-      installCommand: row.installCommand,
-      buildCommand: row.buildCommand,
-      startCommand: row.startCommand,
+      executions: parseExecutions(row.executions),
       environmentVariables: this.maskedEnvironment(row),
       port: row.port,
       desiredState: row.desiredState,
@@ -334,7 +323,6 @@ export class ProjectsService {
       maxRestarts: row.maxRestarts,
       restartDelayMs: row.restartDelayMs,
       stopTimeoutMs: row.stopTimeoutMs,
-      installOnDeploy: row.installOnDeploy,
       sortOrder: row.sortOrder,
       lastCommitHash: row.lastCommitHash,
       lastCommitMessage: row.lastCommitMessage,
@@ -389,12 +377,6 @@ async function uniqueSlug(name: string): Promise<string> {
     slug = `${base}-${counter}`;
     counter += 1;
   }
-}
-
-function blankToNull(value: string | null | undefined): string | null {
-  if (value === null || value === undefined) return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
 }
 
 function clamp(value: number, min: number, max: number): number {

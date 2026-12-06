@@ -82,20 +82,23 @@ deployment pipeline.
 
 ### Projects
 
-- Register a **Git repository** or an **existing local folder** with a runtime type, install, build,
-  and start commands, environment variables, port, and restart policy.
+- Register a **Git repository** or an **existing local folder** with a runtime type, an ordered list
+  of executions, environment variables, port, and restart policy.
+- Each project defines its own execution pipeline: commands run top to bottom during deployment, and
+  exactly one execution is the **runner** — the long-lived main process. All other executions run once
+  and exit.
 - Git projects clone and pull into `SERVER_MANAGER_PROJECTS_ROOT`. Local projects use any existing
-  absolute directory on the server; deployments run install/build/start there without cloning,
+  absolute directory on the server; deployments run the execution pipeline there without cloning,
   fetching, or pulling.
-- Node.js, Python, Bun, and arbitrary custom runtimes via user-defined commands.
+- Node.js, Python, Bun, and arbitrary custom runtimes via user-defined executions.
 - Git projects refuse non-empty non-Git directories and origin mismatches.
 - Commands are executed with `spawn()` argument arrays, never through a shell. Shell metacharacters
   are rejected.
 
 ### Deployments
 
-- Clone if needed, fetch, checkout, fast-forward pull, install (optional), build, stop the old
-  process, start the new one, and record the commit.
+- Clone if needed, fetch, checkout, fast-forward pull, run every one-shot execution in order, stop the
+  old process, start the runner, and record the commit.
 - Deployment logs stream over WebSocket and are stored with the deployment.
 - Historical commits can be redeployed for rollback.
 - A dirty working tree is never overwritten without explicitly enabling **Force checkout**.
@@ -149,7 +152,7 @@ deployment pipeline.
 - Mutating requests are rejected when the Origin host is not the API host.
 - Environment variables are encrypted with AES-256-GCM and returned masked.
 - Project file operations are restricted to the configured projects root.
-- No manual command execution endpoint; only project-defined start/install/build commands run.
+- No manual command execution endpoint; only project-defined executions run.
 
 ---
 
@@ -227,8 +230,9 @@ npm run db:migrate
 Migrations are also applied automatically on daemon startup when
 `SERVER_MANAGER_AUTO_MIGRATE=true` (the default).
 
-> The first deploy installs dependencies with `npm install` if an install command is configured. Add
-> any project-specific system packages (for example `python`, `bun`, or a compiler) yourself.
+> The first deploy runs the project's execution pipeline — for example `npm install` and
+> `npm run build` during deployment, then `npm start` as the runner. Add any project-specific system
+> packages (for example `python`, `bun`, or a compiler) yourself.
 
 ### 4. Install the user service
 
@@ -282,7 +286,8 @@ multi-user RBAC system.
    - Git: enter the repository URL, branch, and a directory inside
      `SERVER_MANAGER_PROJECTS_ROOT`.
    - Local: enter the absolute path of an existing folder on the server.
-3. Choose a runtime; commands are prefilled for Node/Python/Bun and can be overridden.
+3. Choose a runtime; a default pipeline is prefilled for Node/Python/Bun and can be edited freely.
+   Add, remove, or reorder executions and mark exactly one as the runner.
 4. Add environment variables if needed.
 5. Save, then click **Deploy**.
 
@@ -290,19 +295,18 @@ The source type is fixed after registration. A local project can point to any ex
 by the daemon user, including an existing Git checkout. In local mode, Corral records Git metadata when
 present but uses your external workflow for updates.
 
-For **Git** projects, the first deploy clones the repository, pulls the configured branch, runs the
-install command if enabled, runs the build command if configured, stops any old process, starts the
-new one, and records the deployment.
+For **Git** projects, the first deploy clones the repository, pulls the configured branch, runs every
+non-runner execution in order, stops any old process, starts the runner, and records the deployment.
 
-For **Local folder** projects, Corral validates the existing directory and runs install/build before
-restarting. It never fetches, pulls, checks out, or overwrites Git changes; update the folder through
-your own workflow first.
+For **Local folder** projects, Corral validates the existing directory, runs the one-shot executions,
+then starts the runner. It never fetches, pulls, checks out, or overwrites Git changes; update the
+folder through your own workflow first.
 
 ### Deploy vs. restart
 
 - **Deploy** pulls a new revision for Git projects, or validates the folder for local projects, then
-  runs install/build before restarting.
-- **Restart** restarts the current process without touching Git or dependencies.
+  runs every one-shot execution and starts the runner.
+- **Restart** restarts the runner without touching Git or rerunning one-shot executions.
 - **Stop** sends SIGTERM, waits, escalates to SIGKILL, and persists `desired_state = stopped`.
 - **Delete process** only stops the process; configuration, repository, logs, and deployments remain.
 - **Delete project** removes Server-manager's management record. Deleting the installation directory is a
@@ -366,7 +370,7 @@ on boot.
 | `SERVER_MANAGER_TRUST_PROXY` | no | `false` | Trust proxy headers behind a known reverse proxy. |
 | `SERVER_MANAGER_LOG_LEVEL` | no | `info` | pino level. |
 | `SERVER_MANAGER_GIT_TIMEOUT_MS` | no | `300000` | Git operation timeout. |
-| `SERVER_MANAGER_COMMAND_TIMEOUT_MS` | no | `1800000` | Install/build command timeout. |
+| `SERVER_MANAGER_COMMAND_TIMEOUT_MS` | no | `1800000` | Execution command timeout. |
 | `SERVER_MANAGER_DEFAULT_STOP_TIMEOUT_MS` | no | `10000` | New projects' SIGTERM grace period. |
 | `SERVER_MANAGER_LOG_RETENTION_DAYS` | no | `14` | Default log retention. |
 | `SERVER_MANAGER_LOG_MAX_FILE_BYTES` | no | `10485760` | Rotate active log after this size. |
@@ -452,7 +456,7 @@ apps/web/src
 - Process metrics are Linux `/proc` based. On non-Linux development hosts they report zero.
 - No built-in TLS termination; use a reverse proxy.
 - Only commands split into argv are supported. Server-manager deliberately rejects `&&`, `;`, pipes,
-  redirects, command substitution, and newlines. Put install/build/start work into separate commands
+  redirects, command substitution, and newlines. Put setup/build/start work into separate executions
   or a script invoked without shell syntax.
 
 ## License
