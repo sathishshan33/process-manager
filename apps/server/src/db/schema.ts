@@ -39,6 +39,8 @@ export const projects = mysqlTable(
     restartDelayMs: int('restart_delay_ms').notNull().default(2000),
     stopTimeoutMs: int('stop_timeout_ms').notNull().default(10000),
     installOnDeploy: boolean('install_on_deploy').notNull().default(true),
+    /** Manual position in the Projects view; ties fall back to name. */
+    sortOrder: int('sort_order').notNull().default(0),
     lastCommitHash: varchar('last_commit_hash', { length: 64 }),
     lastCommitMessage: text('last_commit_message'),
     lastDeployedAt: datetime('last_deployed_at', { fsp: 3 }),
@@ -49,6 +51,7 @@ export const projects = mysqlTable(
     uniqueIndex('projects_name_unique').on(table.name),
     uniqueIndex('projects_slug_unique').on(table.slug),
     index('projects_desired_state_idx').on(table.desiredState),
+    index('projects_sort_order_idx').on(table.sortOrder),
   ],
 );
 

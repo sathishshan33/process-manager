@@ -38,6 +38,8 @@ import {
   findProjectRow,
   insertProject,
   listProjectRows,
+  nextProjectSortOrder,
+  reorderProjectRows,
   setDesiredState,
   updateProjectRow,
 } from './projects.repository.js';
@@ -68,6 +70,26 @@ export class ProjectsService {
     const row = await findProjectRow(id);
     if (!row) throw new AppError('Project not found', { statusCode: 404, code: 'not_found' });
     return row;
+  }
+
+  /**
+   * Persist a complete manual ordering. The payload must describe every project
+   * exactly once so a stale client can never silently drop or duplicate rows.
+   */
+  async reorder(ids: string[]): Promise<ProjectDto[]> {
+    const rows = await listProjectRows();
+    if (ids.length !== rows.length) {
+      throw new ConflictError('Project list changed while sorting. Refresh and try again.');
+    }
+    if (new Set(ids).size !== ids.length) {
+      throw new ValidationError('Project order contains duplicate entries');
+    }
+    const knownIds = new Set(rows.map((row) => row.id));
+    if (ids.some((id) => !knownIds.has(id))) {
+      throw new ValidationError('Project order contains an unknown project');
+    }
+    await reorderProjectRows(ids);
+    return this.list();
   }
 
   async create(input: ProjectCreateInput): Promise<ProjectDto> {
@@ -130,6 +152,7 @@ export class ProjectsService {
         120_000,
       ),
       installOnDeploy: input.installOnDeploy ?? true,
+      sortOrder: await nextProjectSortOrder(),
       createdAt: now,
       updatedAt: now,
     });
@@ -312,6 +335,7 @@ export class ProjectsService {
       restartDelayMs: row.restartDelayMs,
       stopTimeoutMs: row.stopTimeoutMs,
       installOnDeploy: row.installOnDeploy,
+      sortOrder: row.sortOrder,
       lastCommitHash: row.lastCommitHash,
       lastCommitMessage: row.lastCommitMessage,
       lastDeployedAt: row.lastDeployedAt ? row.lastDeployedAt.toISOString() : null,

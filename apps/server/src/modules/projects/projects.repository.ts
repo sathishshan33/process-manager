@@ -3,7 +3,29 @@ import { db } from '../../db/client.js';
 import { projects, type ProjectInsert, type ProjectRow } from '../../db/schema.js';
 
 export async function listProjectRows(): Promise<ProjectRow[]> {
-  return db.select().from(projects).orderBy(asc(projects.name));
+  return db
+    .select()
+    .from(projects)
+    .orderBy(asc(projects.sortOrder), asc(projects.name));
+}
+
+export async function nextProjectSortOrder(): Promise<number> {
+  const [row] = await db
+    .select({ maxSortOrder: sql<number | null>`max(${projects.sortOrder})` })
+    .from(projects);
+  const max = Number(row?.maxSortOrder ?? -1);
+  return Number.isFinite(max) ? max + 1 : 0;
+}
+
+export async function reorderProjectRows(ids: string[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const [index, id] of ids.entries()) {
+      await tx
+        .update(projects)
+        .set({ sortOrder: index, updatedAt: new Date() })
+        .where(eq(projects.id, id));
+    }
+  });
 }
 
 export async function findProjectRow(id: string): Promise<ProjectRow | null> {

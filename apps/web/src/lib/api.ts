@@ -9,6 +9,7 @@ import type {
   ProjectCreateInput,
   ProjectDto,
   ProjectMetricsResponse,
+  ProjectReorderInput,
   ProjectUpdateInput,
   ProcessSessionDto,
   DaemonInfo,
@@ -90,6 +91,11 @@ export const api = {
   daemon: () => request<DaemonInfo>('/api/daemon'),
   projects: {
     list: () => request<ProjectDto[]>('/api/projects'),
+    reorder: (input: ProjectReorderInput) =>
+      request<ProjectDto[]>('/api/projects/order', {
+        method: 'PUT',
+        body: jsonBody(input),
+      }),
     get: (id: string) => request<ProjectDto>(`/api/projects/${id}`),
     create: (input: ProjectCreateInput) =>
       request<ProjectDto>('/api/projects', { method: 'POST', body: jsonBody(input) }),

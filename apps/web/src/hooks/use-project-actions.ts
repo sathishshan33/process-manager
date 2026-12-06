@@ -1,12 +1,31 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { DeploymentDto, ProjectDto, ProjectUpdateInput } from '@server-manager/shared';
+import type {
+  DeploymentDto,
+  OverviewResponse,
+  ProjectDto,
+  ProjectUpdateInput,
+} from '@server-manager/shared';
 import { api, ApiError } from '@/lib/api';
 
 function getErrorMessage(error: unknown): string {
   return error instanceof ApiError || error instanceof Error
     ? error.message
     : 'Something went wrong';
+}
+
+function orderProjects<T extends { id: string }>(projects: T[], ids: string[]): T[] {
+  const byId = new Map(projects.map((project) => [project.id, project]));
+  const ordered: T[] = [];
+  for (const id of ids) {
+    const project = byId.get(id);
+    if (project) ordered.push(project);
+  }
+  const known = new Set(ids);
+  for (const project of projects) {
+    if (!known.has(project.id)) ordered.push(project);
+  }
+  return ordered;
 }
 
 export function syncProjectCaches(queryClient: ReturnType<typeof useQueryClient>, project: ProjectDto) {
@@ -142,6 +161,48 @@ export function useDeleteProject() {
     },
     onError: (error) => {
       toast.error('Could not remove project', { description: getErrorMessage(error) });
+    },
+  });
+}
+
+export function useReorderProjects() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api.projects.reorder({ ids }),
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: ['projects'] });
+      const previousProjects = queryClient.getQueryData<ProjectDto[]>(['projects']);
+      const previousOverview = queryClient.getQueryData<OverviewResponse>(['overview']);
+
+      queryClient.setQueryData<ProjectDto[]>(['projects'], (current) =>
+        current ? orderProjects(current, ids) : current,
+      );
+      queryClient.setQueryData<OverviewResponse>(['overview'], (current) =>
+        current ? { ...current, projects: orderProjects(current.projects, ids) } : current,
+      );
+
+      return { previousProjects, previousOverview };
+    },
+    onError: (error, _ids, context) => {
+      if (context?.previousProjects) {
+        queryClient.setQueryData(['projects'], context.previousProjects);
+      }
+      if (context?.previousOverview) {
+        queryClient.setQueryData(['overview'], context.previousOverview);
+      }
+      toast.error('Could not save project order', {
+        description: getErrorMessage(error),
+      });
+    },
+    onSuccess: (projects) => {
+      queryClient.setQueryData(['projects'], projects);
+      queryClient.setQueryData<OverviewResponse>(['overview'], (current) =>
+        current ? { ...current, projects } : current,
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['projects'] });
+      void queryClient.invalidateQueries({ queryKey: ['overview'] });
     },
   });
 }

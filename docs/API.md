@@ -138,7 +138,8 @@ DMI hardware identity.
 
 ### `GET /api/projects`
 
-Returns an array of `Project` objects.
+Returns an array of `Project` objects in the user-defined display order (`sortOrder`, ties broken by
+name).
 
 ```json
 {
@@ -161,6 +162,7 @@ Returns an array of `Project` objects.
   "restartDelayMs": 2000,
   "stopTimeoutMs": 10000,
   "installOnDeploy": true,
+  "sortOrder": 0,
   "lastCommitHash": "abc123…",
   "lastCommitMessage": "feat: …",
   "lastDeployedAt": "2026-01-01T00:00:00.000Z",
@@ -185,6 +187,18 @@ Returns an array of `Project` objects.
 
 Environment values are **always masked**. Submit `••••••••` for an existing key to preserve its
 stored value.
+
+### `PUT /api/projects/order`
+
+Persists the manual project order used by the Projects view (cards and table) and the Overview tab.
+The body must list every project exactly once:
+
+```json
+{ "ids": ["uuid-1", "uuid-2", "uuid-3"] }
+```
+
+Returns the reordered array of `Project` objects. A list that no longer matches the server's project
+set returns `409` so stale clients cannot drop or duplicate rows.
 
 ### `POST /api/projects`
 

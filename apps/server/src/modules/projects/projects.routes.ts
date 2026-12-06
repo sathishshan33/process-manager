@@ -79,6 +79,12 @@ const logsQuerySchema = z.object({
   search: z.string().max(200).optional(),
 });
 
+const reorderSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).max(10_000),
+  })
+  .strict();
+
 const hoursQuerySchema = z.object({
   hours: z.coerce.number().min(1).max(24 * 90).default(6),
 });
@@ -92,6 +98,11 @@ export async function registerProjectRoutes(app: FastifyInstance): Promise<void>
   const service = app.projectsService;
 
   app.get('/api/projects', guard, async () => service.list());
+
+  app.put('/api/projects/order', guard, async (request) => {
+    const input = parseInput(reorderSchema, request.body, 'Project order');
+    return service.reorder(input.ids);
+  });
 
   app.post('/api/projects', guard, async (request, reply) => {
     const input = parseInput(createSchema, request.body, 'Project');

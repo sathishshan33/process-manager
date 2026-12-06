@@ -67,6 +67,8 @@ export interface ProjectDto {
   restartDelayMs: number;
   stopTimeoutMs: number;
   installOnDeploy: boolean;
+  /** Manual position in the Projects view; lower values render first. */
+  sortOrder: number;
   lastCommitHash: string | null;
   lastCommitMessage: string | null;
   lastDeployedAt: string | null;
@@ -315,6 +317,11 @@ export interface ProjectCreateInput {
 }
 
 export type ProjectUpdateInput = Partial<Omit<ProjectCreateInput, 'sourceType'>>;
+
+export interface ProjectReorderInput {
+  /** Complete ordered list of project ids. */
+  ids: string[];
+}
 
 export interface DatabaseDumpDto {
   id: string;
