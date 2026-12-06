@@ -2,8 +2,6 @@ import * as React from 'react';
 import {
   Activity,
   AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   Gauge,
   HeartPulse,
@@ -26,13 +24,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type {
-  UptimeCheckDto,
-  UptimeNetworkState,
-  UptimeStatsDto,
-  UptimeTimelinePoint,
-} from '@server-manager/shared';
+import type { UptimeNetworkState, UptimeTimelinePoint } from '@server-manager/shared';
 import { PageHeader } from '@/components/layout/page-header';
+import { UptimeHistoryDialog } from '@/components/uptime/uptime-history-dialog';
 import { UptimeSettingsDialog } from '@/components/uptime/uptime-settings-dialog';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -40,7 +34,6 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   useRunUptimeCheck,
-  useUptimeHistory,
   useUptimeStats,
   useUptimeStatus,
   useUptimeTimeline,
@@ -102,22 +95,6 @@ function durationLabel(ms: number | null | undefined): string {
 
 function networkLabel(state: UptimeNetworkState): string {
   return NETWORK_META[state].label;
-}
-
-function NetworkBadge({ state }: { state: UptimeNetworkState }) {
-  const meta = NETWORK_META[state];
-  const Icon = meta.icon;
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-[4px] border border-current/20 bg-current/5 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em]',
-        meta.className,
-      )}
-    >
-      <Icon className="h-3 w-3" />
-      {meta.label}
-    </span>
-  );
 }
 
 function MetricCard({
@@ -266,28 +243,6 @@ function UptimeChart({ points }: { points: UptimeTimelinePoint[] }) {
   );
 }
 
-function HistoryRow({ check }: { check: UptimeCheckDto }) {
-  return (
-    <div className="border-b border-line/50 px-4 py-3 last:border-0 md:hidden">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] text-muted">
-          {new Date(check.checkedAt).toLocaleString()}
-        </span>
-        <NetworkBadge state={check.network} />
-      </div>
-      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[9px] text-subtle">
-        <span>interval {check.intervalSeconds}s</span>
-        <span>
-          latency {check.responseTimeMs === null ? '-' : `${check.responseTimeMs}ms`}
-        </span>
-      </div>
-      {check.error ? (
-        <div className="mt-1 truncate font-mono text-[9px] text-danger/80">{check.error}</div>
-      ) : null}
-    </div>
-  );
-}
-
 function SectionTitle({
   icon: Icon,
   title,
@@ -316,7 +271,7 @@ export function UptimePage() {
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [preset, setPreset] = React.useState<RangePreset>('24h');
   const [refreshNonce, setRefreshNonce] = React.useState(0);
-  const [historyPage, setHistoryPage] = React.useState(1);
+  const [historyOpen, setHistoryOpen] = React.useState(false);
   const now = new Date();
   const [customFrom, setCustomFrom] = React.useState(
     toDateTimeLocal(new Date(now.getTime() - 24 * 60 * 60 * 1000)),
@@ -337,17 +292,11 @@ export function UptimePage() {
 
   const stats = useUptimeStats(range);
   const timeline = useUptimeTimeline(range);
-  const history = useUptimeHistory(range, historyPage);
   const settings = status.data?.settings;
   const current = status.data?.current;
 
-  React.useEffect(() => {
-    setHistoryPage(1);
-  }, [range.from, range.to]);
-
   const selectPreset = (next: RangePreset) => {
     setPreset(next);
-    setHistoryPage(1);
   };
 
   const applyCustomRange = () => {
@@ -356,7 +305,6 @@ export function UptimePage() {
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to) return;
     setAppliedCustom({ from: from.toISOString(), to: to.toISOString() });
     setPreset('custom');
-    setHistoryPage(1);
   };
 
   const refresh = () => {
@@ -364,12 +312,10 @@ export function UptimePage() {
     void status.refetch();
     void stats.refetch();
     void timeline.refetch();
-    void history.refetch();
   };
 
   const networkState = current?.network ?? 'unknown';
   const networkMeta = NETWORK_META[networkState];
-  const totalPage = history.data?.totalPages ?? 1;
   const endpointMissing = settings?.endpoint.trim() === '';
   const statsValue = stats.data;
 
@@ -399,6 +345,10 @@ export function UptimePage() {
               disabled={!settings}
             >
               <Settings2 className="h-3.5 w-3.5" />
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
+              <Clock3 className="h-3 w-3" />
+              History
             </Button>
             <Button
               variant="outline"
@@ -756,97 +706,6 @@ export function UptimePage() {
             </div>
           </div>
 
-          <div className="mt-4 overflow-hidden rounded-lg border border-line bg-panel/50">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-4 py-3">
-              <SectionTitle
-                icon={Clock3}
-                title="Monitoring history"
-                description={`${history.data?.total ?? 0} checks in range`}
-              />
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
-                  disabled={historyPage <= 1}
-                  aria-label="Previous uptime history page"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <span className="font-mono text-[9px] text-subtle">
-                  {historyPage} / {totalPage}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setHistoryPage((page) => Math.min(totalPage, page + 1))}
-                  disabled={historyPage >= totalPage}
-                  aria-label="Next uptime history page"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-
-            {history.isPending ? (
-              <div className="space-y-2 p-4">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Skeleton key={index} className="h-10" />
-                ))}
-              </div>
-            ) : history.data?.checks.length ? (
-              <>
-                <div className="divide-y divide-line/50 md:hidden">
-                  {history.data.checks.map((check) => (
-                    <HistoryRow key={check.id} check={check} />
-                  ))}
-                </div>
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[700px] text-left">
-                    <thead>
-                      <tr className="border-b border-line text-[9px] uppercase tracking-[0.07em] text-subtle">
-                        <th className="px-4 py-2.5 font-medium">Checked at</th>
-                        <th className="px-3 py-2.5 font-medium">Network</th>
-                        <th className="px-3 py-2.5 font-medium">Latency</th>
-                        <th className="px-3 py-2.5 font-medium">Interval</th>
-                        <th className="px-4 py-2.5 font-medium">Error</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {history.data.checks.map((check) => (
-                        <tr
-                          key={check.id}
-                          className="border-b border-line/50 last:border-b-0"
-                        >
-                          <td className="px-4 py-2.5 font-mono text-[9.5px] text-subtle">
-                            {new Date(check.checkedAt).toLocaleString()}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <NetworkBadge state={check.network} />
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-[9.5px] text-muted">
-                            {check.responseTimeMs === null ? '-' : `${check.responseTimeMs} ms`}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-[9.5px] text-subtle">
-                            {check.intervalSeconds}s
-                          </td>
-                          <td className="max-w-[360px] px-4 py-2.5">
-                            <div className="truncate font-mono text-[9px] text-subtle">
-                              {check.error ?? '-'}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : (
-              <div className="px-4 py-10 text-center text-[11px] text-subtle">
-                No checks recorded in this range.
-              </div>
-            )}
-          </div>
         </>
       )}
 
@@ -855,6 +714,7 @@ export function UptimePage() {
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
       />
+      <UptimeHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} range={range} />
     </div>
   );
 }

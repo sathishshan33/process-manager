@@ -32,11 +32,12 @@ export function useUptimeTimeline(range: UptimeRange) {
   });
 }
 
-export function useUptimeHistory(range: UptimeRange, page: number) {
+export function useUptimeHistory(range: UptimeRange, page: number, enabled = true) {
   return useQuery({
     queryKey: ['uptime', 'history', range.from, range.to, page],
     queryFn: () => api.uptime.history(range.from, range.to, page),
-    refetchInterval: 60_000,
+    enabled,
+    refetchInterval: enabled ? 60_000 : false,
   });
 }
 
