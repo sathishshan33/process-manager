@@ -108,7 +108,74 @@ export function DeploymentsPage() {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="divide-y divide-line/50 md:hidden">
+              {filtered.map((deployment: DeploymentDto) => (
+                <div key={deployment.id} className="p-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        className="max-w-full truncate text-left text-[12px] font-medium text-ink"
+                        onClick={() =>
+                          navigate(`/projects/${deployment.projectId}?tab=deployments`)
+                        }
+                      >
+                        {deployment.projectName ?? 'Project'}
+                      </button>
+                      <div className="mt-0.5 font-mono text-[9px] text-subtle">
+                        {deployment.branch} · {deployment.trigger}
+                      </div>
+                    </div>
+                    <DeploymentStatusBadge status={deployment.status} />
+                  </div>
+                  <div className="mt-2 flex min-w-0 items-center gap-2 rounded-[3px] border border-line/60 bg-[#0a0c0f]/60 px-2 py-1.5">
+                    <span className="shrink-0 font-mono text-[9.5px] text-muted">
+                      {compactHash(deployment.commitHash)}
+                    </span>
+                    <span className="truncate text-[10px] text-subtle">
+                      {deployment.commitMessage ?? 'No commit message'}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[9px] text-subtle">
+                      <span>{relativeTime(deployment.startedAt)}</span>
+                      <span>
+                        {deployment.durationMs !== null
+                          ? `${(deployment.durationMs / 1000).toFixed(1)}s`
+                          : '-'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedDeployment(deployment.id)}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Logs
+                      </Button>
+                      {deployment.commitHash && deployment.branch !== 'local' ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setRedeploy({
+                              projectId: deployment.projectId,
+                              commitHash: deployment.commitHash as string,
+                            })
+                          }
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Redeploy
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] text-left">
               <thead>
                 <tr className="border-b border-line text-[9.5px] uppercase tracking-[0.07em] text-subtle">
@@ -194,7 +261,8 @@ export function DeploymentsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 

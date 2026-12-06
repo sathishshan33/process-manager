@@ -6,6 +6,13 @@ import { StatusDot } from '@/components/projects/status-badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useProjects } from '@/hooks/use-queries';
 import { cn } from '@/lib/utils';
 
@@ -54,7 +61,7 @@ export function LogsPage() {
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
-          <aside className="overflow-hidden rounded-lg border border-line bg-panel/50">
+          <aside className="hidden overflow-hidden rounded-lg border border-line bg-panel/50 lg:block">
             <div className="border-b border-line/70 px-3 py-2.5">
               <div className="font-mono text-[9px] uppercase tracking-[0.1em] text-subtle">
                 Projects
@@ -97,6 +104,20 @@ export function LogsPage() {
 
           {selected ? (
             <div className="min-w-0">
+              <div className="mb-3 lg:hidden">
+                <Select value={selected.id} onValueChange={selectProject}>
+                  <SelectTrigger className="h-9 w-full bg-panel">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.data.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        {project.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <LogViewer
                 key={selected.id}
                 projectId={selected.id}

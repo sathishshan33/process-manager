@@ -241,7 +241,7 @@ export function AppShell() {
               </span>
             </div>
             <div className="hidden h-4 w-px bg-line sm:block" />
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-subtle">
+            <span className="hidden font-mono text-[9.5px] uppercase tracking-[0.08em] text-subtle sm:inline">
               {overview.data?.system.platform.split(' ')[0] ?? 'Linux'} · local
             </span>
           </div>

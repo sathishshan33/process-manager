@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  MoreHorizontal,
   Play,
   RotateCcw,
   ScrollText,
@@ -10,6 +11,14 @@ import {
 } from 'lucide-react';
 import type { ProjectDto } from '@process-manager/shared';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Tooltip,
   TooltipContent,
@@ -85,10 +94,59 @@ export function ProjectActions({
     },
   ];
 
+  const runControl = (controlKey: (typeof controls)[number]['key']) => {
+    if (controlKey === 'deploy') setDeployOpen(true);
+    else perform(controlKey);
+  };
+
+  const actionMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="border border-line"
+          disabled={action.isPending}
+          aria-label="Project actions"
+        >
+          {action.isPending ? (
+            <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+          ) : (
+            <MoreHorizontal className="h-4 w-4" />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[176px]">
+        <DropdownMenuLabel className="truncate">{project.name}</DropdownMenuLabel>
+        {controls
+          .filter((control) => control.show)
+          .map((control) => (
+            <DropdownMenuItem
+              key={control.key}
+              disabled={control.disabled || action.isPending}
+              onSelect={() => runControl(control.key)}
+            >
+              <control.icon />
+              {pendingAction === control.key ? 'Working…' : control.label}
+            </DropdownMenuItem>
+          ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={openLogs}>
+          <ScrollText />
+          Logs
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={openSettings}>
+          <Settings2 />
+          Settings
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   if (variant === 'buttons') {
     return (
       <>
-        <div className={cn('flex flex-wrap items-center gap-2', className)}>
+        <div className={cn('hidden flex-wrap items-center gap-2 md:flex', className)}>
           {controls
             .filter((control) => control.show)
             .map((control) => (
@@ -97,11 +155,7 @@ export function ProjectActions({
                 variant={control.key === 'deploy' ? 'default' : 'secondary'}
                 size="sm"
                 disabled={control.disabled || action.isPending}
-                onClick={() => {
-                  if (control.key === 'deploy') {
-                    setDeployOpen(true);
-                  } else perform(control.key);
-                }}
+                onClick={() => runControl(control.key)}
               >
                 {pendingAction === control.key ? (
                   <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
@@ -120,6 +174,18 @@ export function ProjectActions({
             Settings
           </Button>
         </div>
+
+        <div className={cn('flex items-center gap-2 md:hidden', className)}>
+          <Button
+            size="sm"
+            disabled={action.isPending}
+            onClick={() => setDeployOpen(true)}
+          >
+            <UploadCloud className="h-3.5 w-3.5" />
+            Deploy
+          </Button>
+          {actionMenu}
+        </div>
         <DeployDialog project={project} open={deployOpen} onOpenChange={setDeployOpen} />
       </>
     );
@@ -127,7 +193,7 @@ export function ProjectActions({
 
   return (
     <>
-      <div className={cn('flex items-center justify-end gap-0.5', className)}>
+      <div className={cn('hidden items-center justify-end gap-0.5 sm:flex', className)}>
         {controls
           .filter((control) => control.show)
           .map((control) => (
@@ -137,11 +203,7 @@ export function ProjectActions({
                   variant="ghost"
                   size="icon-sm"
                   disabled={control.disabled || action.isPending}
-                  onClick={() => {
-                    if (control.key === 'deploy') {
-                      setDeployOpen(true);
-                    } else perform(control.key);
-                  }}
+                  onClick={() => runControl(control.key)}
                   aria-label={control.label}
                 >
                   {pendingAction === control.key ? (
@@ -171,6 +233,8 @@ export function ProjectActions({
           <TooltipContent>Settings</TooltipContent>
         </Tooltip>
       </div>
+
+      <div className={cn('flex justify-end sm:hidden', className)}>{actionMenu}</div>
       <DeployDialog project={project} open={deployOpen} onOpenChange={setDeployOpen} />
     </>
   );

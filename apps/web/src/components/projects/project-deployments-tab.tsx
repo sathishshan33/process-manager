@@ -64,7 +64,60 @@ export function ProjectDeploymentsTab({ project }: { project: ProjectDto }) {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="divide-y divide-line/50 md:hidden">
+              {deployments.data?.map((deployment: DeploymentDto) => (
+                <div key={deployment.id} className="p-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px] text-muted">
+                          {compactHash(deployment.commitHash)}
+                        </span>
+                        <span className="font-mono text-[9px] text-subtle">
+                          {deployment.branch} · {deployment.trigger}
+                        </span>
+                      </div>
+                      <div className="mt-1 truncate text-[10.5px] text-subtle">
+                        {deployment.commitMessage ?? 'No commit message'}
+                      </div>
+                    </div>
+                    <DeploymentStatusBadge status={deployment.status} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 font-mono text-[9px] text-subtle">
+                      <span>{relativeTime(deployment.startedAt)}</span>
+                      <span>
+                        {deployment.durationMs !== null
+                          ? `${(deployment.durationMs / 1000).toFixed(1)}s`
+                          : '-'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedDeployment(deployment.id)}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Logs
+                      </Button>
+                      {project.sourceType === 'git' && deployment.commitHash ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setRedeployCommit(deployment.commitHash)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Redeploy
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] text-left">
               <thead>
                 <tr className="border-b border-line text-[9.5px] uppercase tracking-[0.07em] text-subtle">
@@ -133,7 +186,8 @@ export function ProjectDeploymentsTab({ project }: { project: ProjectDto }) {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 

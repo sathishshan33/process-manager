@@ -122,7 +122,28 @@ export function ProjectMonitoringTab({ project }: { project: ProjectDto }) {
             ))}
           </div>
         ) : sessions.data?.length ? (
-          <div className="overflow-x-auto">
+          <>
+            <div className="divide-y divide-line/50 md:hidden">
+              {sessions.data.slice(0, 20).map((session: ProcessSessionDto) => (
+                <div key={session.id} className="px-4 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-muted">PID {session.pid}</span>
+                      <SessionStatus status={session.status} />
+                    </div>
+                    <span className="font-mono text-[9px] text-subtle">
+                      {session.sessionUuid.slice(0, 8)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[9px] text-subtle">
+                    <span>started {relativeTime(session.startedAt)}</span>
+                    <span>stopped {session.stoppedAt ? relativeTime(session.stoppedAt) : '-'}</span>
+                    <span>exit {session.exitSignal ?? session.exitCode ?? '-'}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-left">
               <thead>
                 <tr className="border-b border-line text-[9px] uppercase tracking-[0.07em] text-subtle">
@@ -157,7 +178,8 @@ export function ProjectMonitoringTab({ project }: { project: ProjectDto }) {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         ) : (
           <div className="px-4 py-8 text-center text-[11px] text-subtle">
             No process sessions recorded yet.

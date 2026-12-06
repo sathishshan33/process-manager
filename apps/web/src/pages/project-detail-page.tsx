@@ -20,6 +20,13 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useProject } from '@/hooks/use-queries';
 import { relativeTime, repositoryLabel } from '@/lib/utils';
 
@@ -95,13 +102,15 @@ export function ProjectDetailPage() {
               <RuntimeBadge runtime={data.runtimeType} />
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10.5px] text-subtle">
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
                 {data.sourceType === 'local' ? (
-                  <FolderOpen className="h-3 w-3" />
+                  <FolderOpen className="h-3 w-3 shrink-0" />
                 ) : (
-                  <GitBranch className="h-3 w-3" />
+                  <GitBranch className="h-3 w-3 shrink-0" />
                 )}
-                {data.sourceType === 'local' ? data.installDirectory : repositoryLabel(data.repositoryUrl)}
+                <span className="break-all">
+                  {data.sourceType === 'local' ? data.installDirectory : repositoryLabel(data.repositoryUrl)}
+                </span>
               </span>
               {data.sourceType === 'git' ? (
                 <span className="font-mono text-subtle/50">{data.branch}</span>
@@ -136,7 +145,21 @@ export function ProjectDetailPage() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="overflow-x-auto pb-0.5">
+        <div className="sm:hidden">
+          <Select value={tab} onValueChange={setTab}>
+            <SelectTrigger className="h-9 w-full bg-panel">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TABS.map((entry) => (
+                <SelectItem key={entry.value} value={entry.value}>
+                  {entry.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="hidden sm:block">
           <TabsList>
             {TABS.map((entry) => (
               <TabsTrigger key={entry.value} value={entry.value}>
@@ -178,7 +201,7 @@ export function ProjectDetailPage() {
       </Tabs>
 
       <div className="mt-6 flex items-center justify-between border-t border-line/60 pt-4 text-[9.5px] text-subtle">
-        <span className="font-mono">
+        <span className="min-w-0 break-all font-mono">
           {data.installDirectory}
         </span>
         <a

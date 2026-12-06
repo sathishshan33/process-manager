@@ -375,7 +375,7 @@ export function ProjectForm({
             </div>
           ) : (
             envRows.map((row, index) => (
-              <div key={index} className="flex items-start gap-2">
+              <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-start">
                 <Input
                   aria-label={`Environment variable ${index + 1} name`}
                   value={row.key}
@@ -408,7 +408,7 @@ export function ProjectForm({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="mt-0.5 shrink-0"
+                  className="self-end shrink-0 sm:mt-0.5 sm:self-auto"
                   onClick={() => setEnvRows((rows) => rows.filter((_, i) => i !== index))}
                   aria-label="Remove environment variable"
                 >
