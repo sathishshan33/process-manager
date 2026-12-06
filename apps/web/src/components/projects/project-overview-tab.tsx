@@ -108,11 +108,8 @@ export function ProjectOverviewTab({
               <InfoPair label="Last exit code" value={runtime.lastExitCode === null ? '-' : String(runtime.lastExitCode)} mono />
               <InfoPair label="Last signal" value={runtime.lastExitSignal ?? '-'} mono />
               <div className="sm:col-span-2">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <div className="text-[9px] uppercase tracking-[0.07em] text-subtle">Executions</div>
-                  <div className="text-[9px] text-subtle">
-                    {project.executions.length} configured · runner starts last
-                  </div>
+                <div className="mb-1.5 text-[9px] uppercase tracking-[0.07em] text-subtle">
+                  Executions
                 </div>
                 <div className="space-y-1.5">
                   {project.executions.map((execution, index) => (
@@ -130,16 +127,11 @@ export function ProjectOverviewTab({
                           {String(index + 1).padStart(2, '0')}
                         </span>
                         <span className="truncate text-[10.5px] text-muted">{execution.label}</span>
-                        <span
-                          className={cn(
-                            'ml-auto shrink-0 rounded border px-1 font-mono text-[8px] uppercase tracking-wide',
-                            execution.runner
-                              ? 'border-accent/30 text-accent'
-                              : 'border-line text-subtle',
-                          )}
-                        >
-                          {execution.runner ? 'runner' : 'one-shot'}
-                        </span>
+                        {execution.runner ? (
+                          <span className="ml-auto shrink-0 rounded border border-accent/30 px-1 font-mono text-[8px] uppercase tracking-wide text-accent">
+                            runner
+                          </span>
+                        ) : null}
                       </div>
                       <code className="mt-1 block overflow-x-auto whitespace-nowrap font-mono text-[10px] text-subtle">
                         {execution.command}
@@ -147,10 +139,6 @@ export function ProjectOverviewTab({
                     </div>
                   ))}
                 </div>
-                <p className="mt-1.5 text-[9.5px] leading-4 text-subtle">
-                  Deploy runs one-shot executions in order, then starts the runner. Start and
-                  Restart only launch the runner.
-                </p>
               </div>
             </CardContent>
           </Card>

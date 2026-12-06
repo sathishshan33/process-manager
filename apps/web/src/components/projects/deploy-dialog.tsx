@@ -132,10 +132,10 @@ export function DeployDialog({
               <DialogTitle>Deploy {project.name}</DialogTitle>
               <DialogDescription className="mt-0.5">
                 {project.sourceType === 'local'
-                  ? `Run ${oneShotExecutions.length} one-shot execution${oneShotExecutions.length === 1 ? '' : 's'}, then start ${runner?.label ?? 'the runner'}.`
+                  ? 'Deploy from the local folder and restart the runner.'
                   : commitHash
-                    ? `Redeploy commit ${commitHash.slice(0, 8)} from ${project.branch}, then start ${runner?.label ?? 'the runner'}.`
-                    : `Build and restart from branch ${project.branch}, then start ${runner?.label ?? 'the runner'}.`}
+                    ? `Redeploy commit ${commitHash.slice(0, 8)} from ${project.branch}.`
+                    : `Build and restart from branch ${project.branch}.`}
               </DialogDescription>
             </div>
           </div>
@@ -208,10 +208,6 @@ export function DeployDialog({
                     </React.Fragment>
                   ))}
                 </div>
-                <p className="mt-2 text-[10px] leading-5 text-subtle">
-                  One-shot executions run once and exit. The runner is the long-lived process
-                  supervised by Server-manager.
-                </p>
               </div>
             </div>
           ) : (

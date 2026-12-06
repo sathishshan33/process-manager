@@ -410,10 +410,7 @@ export function ProjectForm({
         ) : null}
       </SectionCard>
 
-      <SectionCard
-        title="Executions"
-        description="Commands run top to bottom during deployment. Exactly one is the runner — the long-lived main process started after every other execution finishes. Commands are spawned directly, never through a shell."
-      >
+      <SectionCard title="Executions">
         <div className="space-y-2">
           {values.executions.length === 0 ? (
             <div className="rounded-md border border-dashed border-line px-4 py-5 text-center text-[11.5px] text-subtle">
@@ -480,7 +477,6 @@ export function ProjectForm({
                           ? `Execution ${index + 1} is the runner`
                           : `Make execution ${index + 1} the runner`
                       }
-                      title="Exactly one execution is the runner — the long-lived main process."
                       onClick={() => setRunner(index)}
                       className={cn(
                         'inline-flex h-8 items-center gap-1.5 rounded-[4px] border px-2 text-[10px] font-medium transition-colors',
@@ -504,12 +500,6 @@ export function ProjectForm({
                     </Button>
                   </div>
                 </div>
-                {execution.runner ? (
-                  <p className="mt-1.5 text-[9.5px] leading-4 text-subtle sm:pl-[74px]">
-                    Long-lived main process. Every non-runner execution finishes first, then the
-                    runner starts.
-                  </p>
-                ) : null}
               </div>
             ))
           )}
@@ -518,10 +508,6 @@ export function ProjectForm({
             Add execution
           </Button>
         </div>
-        <p className="rounded-md border border-line/70 bg-white/[0.012] px-3 py-2 text-[10px] leading-5 text-subtle">
-          Deploy runs every one-shot execution in order, then starts the runner. Start and Restart
-          only launch the runner; they do not rerun one-shot executions.
-        </p>
       </SectionCard>
 
       <SectionCard
