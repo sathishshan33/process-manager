@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Cpu,
   Database,
+  Download,
   HardDrive,
   KeyRound,
   LockKeyhole,
@@ -281,6 +282,20 @@ export function SettingsPage() {
                 label="Database"
                 value="MySQL · connected"
               />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="border-b border-line/70 pb-3.5">
+              <CardTitle>Database backup</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4">
+              <Button asChild variant="outline" size="sm" className="w-full">
+                <a href="/api/settings/database-dump" download>
+                  <Download className="h-3.5 w-3.5" />
+                  Download SQL backup
+                </a>
+              </Button>
             </CardContent>
           </Card>
 

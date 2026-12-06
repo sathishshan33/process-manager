@@ -1,7 +1,9 @@
+import { createReadStream } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { parseInput } from '../../lib/http.js';
 import { requireAuth } from '../auth/auth.service.js';
+import { createDatabaseDump, removeDatabaseDump } from './database-backup.js';
 
 const updateSchema = z
   .object({
@@ -26,4 +28,33 @@ export async function registerSettingsRoutes(app: FastifyInstance): Promise<void
     app.resourceMonitor.updateSettings(settings);
     return settings;
   });
+
+  app.get(
+    '/api/settings/database-dump',
+    {
+      preHandler: requireAuth,
+      config: { rateLimit: { max: 2, timeWindow: '1 minute' } },
+    },
+    async (_request, reply) => {
+      const dump = await createDatabaseDump();
+      const stream = createReadStream(dump.filePath);
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        stream.destroy();
+        void removeDatabaseDump(dump.filePath);
+      };
+      stream.once('end', cleanup);
+      stream.once('error', cleanup);
+      stream.once('close', cleanup);
+      reply.raw.once('close', cleanup);
+      reply.raw.once('error', cleanup);
+      reply
+        .header('Content-Type', 'application/sql; charset=utf-8')
+        .header('Content-Disposition', `attachment; filename="${dump.downloadName}"`)
+        .header('Cache-Control', 'no-store');
+      return reply.send(stream);
+    },
+  );
 }

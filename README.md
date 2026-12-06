@@ -71,6 +71,15 @@ deployment pipeline.
 - Temperatures and hardware details come from Linux `hwmon`, thermal zones, DMI, `/proc`, and
   `lsblk`; missing hardware sensors show as unavailable instead of fabricated values.
 
+### Database backup
+
+- Settings includes a **Download SQL backup** action.
+- It runs `mysqldump` (or `mariadb-dump`) for the configured database and streams the generated
+  SQL file to the browser.
+- The dump is authenticated and limited to two downloads per minute.
+- A temporary file is created with user-only permissions and removed as soon as the download ends;
+  no backup is retained by Server-manager.
+
 ### Projects
 
 - Register a **Git repository** or an **existing local folder** with a runtime type, install, build,
